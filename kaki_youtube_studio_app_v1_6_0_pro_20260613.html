@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="ja">
+<!--
+  柿のれん｜YouTube企画・台本・配信資料ジェネレーター（アーティファクト版 / うさうさ研修工房）
+  Version: 1.6.0 PRO (2026-06-13)
+  ============================ CHANGELOG ============================
+  - v1.6.0 PRO (2026-06-13)
+    - 長尺モード（2段生成）を追加：①設計図（企画・章立て）→②章ごとに台本を分割生成。
+      1時間など長い動画でも、AI応答が途中で切れないように分割。章ごとに台本を結合して表示
+    - 動画の長さに「1時間（長尺）」を追加
+  - v1.5.0 PRO (2026-06-13)
+    - Excel/Word をネイティブOOXMLで生成する版に拡張（PPTX同様、外部ライブラリなしのZIP+XML自前生成）
+      ・Excel: .xlsx（worksheet/inlineStr/styles）・Word: .docx（document.xml・見出し/本文）
+      ・いずれも先頭に「生成日時＋ファイル名」を明記
+  - v1.4.0 PRO (2026-06-13)
+    - ダウンロード形式を拡張：メモ(.txt) / Notion用(.md) / CSV(.csv) / Word(.doc) / Excel(.xls) を追加（PPT/PDF/JSON/各.mdは従来どおり）
+    - すべての書き出しファイルの中に「生成日時（今日の日付＋時刻）＋ファイル名」を明記。ファイル名にも時刻を付与
+  - v1.3.0 PRO (2026-06-13)
+    - 企画の背骨に WHY → WHAT → HOW を導入（WHY＝だれの・どんな課題・なぜ今／WHAT＝提供価値／HOW＝絵コンテ・台本）
+    - 「企画2案（切り口くらべ）」を生成（案A・案B）。手動入力・各書き出し(.md/PDF/PPTXノート)に反映
+  - v1.2.1 PRO (2026-06-13)
+    - 【堅牢化】AI応答JSONが長くなり途中で切れた場合の自動修復（repairJson）を追加。
+      max_tokensを増やし、プロンプトを「簡潔・完結したJSON」に調整。切れた時の案内も改善
+    - Enterキーで生成（テーマ入力中）、少納言の返答をaria-liveで読み上げ対応
+    - 背景の地色をCSS変数依存から明示色に（ブラウザ差・オフライン時の確実性）
+  - v1.2.0 PRO (2026-06-13)
+    - 企画を「手動でつくる」＆「AIで作る」の両対応（AI生成→手動編集も可）
+    - 一次保存：下書きを .json で保存／読み込み（localStorage不使用・オフライン）
+    - PPTX出力：配信資料スライド＋各スライドの「スピーカー台本」をノート欄に同梱
+    - 台本の「女優台本風（朗読台本）」出力を追加（.md／PPTXノートにも反映）
+  - v1.1.0 PRO (2026-06-13)
+    - 金箔風キラキラの和紙背景（金箔散らし＋きらめき／prefers-reduced-motion尊重）
+    - 使い方を「和紙×書道（高札）」風に。朱印つき
+    - 🐰 うさうさ少納言：困ったときにやさしく相談に乗るAI助っ人（みやびな口調）を追加
+    - 🎞 絵コンテ（コマ）生成を追加（有名YouTube動画の構成パターンを参考に：冒頭フック→結論先出し→テンポ転換→山場→CTA）
+    - 台本(.md)・PDF出力に絵コンテを反映
+  - v1.0.0 PRO (2026-06-13)
+    - 初の商用テスト済みリリース（APIキー設定不要・内蔵Claudeで生成）
+    - テーマと条件から「企画 / 台本 / 配信資料」を一括生成、各.md書き出し・PDF(印刷)・見本(干し柿)
+  ==================================================================
+-->
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>柿のれん｜YouTube企画・台本・配信資料ジェネレーター｜うさうさ研修工房</title>
+<style>
+  :root{
+    --bg:#FBF6EC;--ink:#2B2622;--ink-soft:#6B5E4E;
+    --kaki:#ED6D46;--kaki-deep:#C7402F;--kaki-dark:#9E4A2E;
+    --moss:#6E7B4E;--moss-deep:#586439;--gold:#C8932B;--gold-l:#D4AF37;--brown:#6B3A22;
+    --cream:#FBF6EC;--paper:#FFFDF7;--line:#E3D6BE;--card:#FFFDF7;
+    --display:"Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;
+    --body:"Hiragino Kaku Gothic ProN","Yu Gothic","YuGothic","Meiryo",sans-serif;
+    --shadow:0 10px 30px -12px rgba(107,58,34,.30);
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html,body{margin:0;padding:0}
+  body{font-family:var(--body);color:var(--ink);background:var(--bg);line-height:1.75;-webkit-font-smoothing:antialiased;min-height:100vh}
+  #bgwrap{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+  #bgwrap svg{width:100%;height:100%}
+  a{color:var(--kaki-deep)}
+
+  header{position:relative;padding:38px 24px 22px;text-align:center;overflow:hidden}
+  .eyebrow{font-size:.82rem;letter-spacing:.2em;font-weight:700;color:var(--kaki-deep);display:inline-flex;align-items:center;gap:.4em}
+  h1{font-family:var(--display);font-weight:600;font-size:clamp(1.55rem,4.2vw,2.4rem);color:var(--brown);margin:.25em 0 .15em;letter-spacing:.04em}
+  .lede{color:var(--ink-soft);font-size:.96rem;margin:0 auto;max-width:36em}
+  .badges{margin-top:11px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .verpill{font-size:.74rem;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--kaki),var(--kaki-dark));padding:3px 12px;border-radius:999px;letter-spacing:.03em}
+  .badge-soft{font-size:.74rem;font-weight:700;color:var(--moss-deep);background:#EEF0DE;border:1px solid #d3d9b6;padding:3px 12px;border-radius:999px}
+  .badge-gold{font-size:.74rem;font-weight:700;color:#7a5a14;background:linear-gradient(135deg,#f3e3a8,#e7c766);border:1px solid #d8be72;padding:3px 12px;border-radius:999px}
+  .header-kaki{position:absolute;top:-6px;width:62px;opacity:.55}
+  .header-kaki.left{left:4%}.header-kaki.right{right:4%;transform:scaleX(-1)}
+
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px 44px}
+
+  /* 使い方：和紙×書道（高札） */
+  .board{position:relative;border-radius:14px;margin:0 0 24px;overflow:hidden;
+    background:
+      radial-gradient(circle at 12% 20%, rgba(212,175,55,.10) 0 2px, transparent 3px),
+      radial-gradient(circle at 78% 70%, rgba(212,175,55,.10) 0 2px, transparent 3px),
+      radial-gradient(circle at 50% 40%, rgba(212,175,55,.07) 0 2px, transparent 3px),
+      linear-gradient(160deg,#fbf3e2,#f5ead2);
+    border:9px solid #8a5a34;box-shadow:inset 0 0 40px rgba(107,58,34,.12),var(--shadow)}
+  .board summary{cursor:pointer;list-style:none;padding:14px 22px 6px;display:flex;align-items:center;gap:14px}
+  .board summary::-webkit-details-marker{display:none}
+  .brush{font-family:var(--display);font-size:1.7rem;font-weight:700;color:#241f1b;letter-spacing:.18em;line-height:1}
+  .brushline{width:120px;height:14px}
+  .seal{display:inline-grid;place-items:center;width:30px;height:30px;border:2px solid var(--kaki-deep);color:var(--kaki-deep);font-family:var(--display);border-radius:5px;font-size:.95rem;transform:rotate(-5deg);background:rgba(255,255,255,.4)}
+  .board summary .chev{margin-left:auto;transition:.2s;color:#8a5a34}
+  .board[open] summary .chev{transform:rotate(90deg)}
+  .board .note{padding:2px 28px 22px;color:#4a3c2c}
+  .board h4{color:var(--kaki-deep);font-family:var(--display);font-size:1rem;margin:10px 0 6px;letter-spacing:.05em}
+  .board ol{margin:0;padding-left:1.3em}
+  .board .tips{margin-top:12px;display:grid;gap:6px;font-size:.9rem;color:#5b4a36}
+
+  .grid{display:grid;grid-template-columns:minmax(320px,400px) 1fr;gap:22px;align-items:start}
+  @media(max-width:880px){.grid{grid-template-columns:1fr}}
+
+  .panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 20px 22px;box-shadow:var(--shadow)}
+  .panel-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .panel-head .ico{width:34px;height:46px;flex:none}
+  .panel-head h2{font-family:var(--display);font-size:1.18rem;color:var(--brown);margin:0}
+  .panel-head p{margin:2px 0 0;font-size:.84rem;color:var(--ink-soft)}
+
+  .field{margin-bottom:13px}
+  .lbl{display:block;font-size:.84rem;font-weight:700;color:var(--brown);margin-bottom:5px}
+  .hint{font-weight:400;color:var(--ink-soft);font-size:.78rem;margin-left:.4em}
+  input[type=text],select,textarea{width:100%;font-family:var(--body);font-size:.92rem;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:9px;padding:9px 11px;outline:none}
+  input[type=text]:focus,select:focus,textarea:focus{border-color:var(--kaki)}
+  textarea{min-height:60px;resize:vertical}
+  .row{display:flex;gap:10px}.row .field{flex:1}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{display:inline-flex;align-items:center;gap:5px;font-size:.82rem;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;cursor:pointer}
+  .chip input{accent-color:var(--kaki)}
+  .chip span{user-select:none}
+  .signature{display:flex;gap:10px;align-items:flex-start;border:1px dashed #d9b48f;background:#fdf4e8;border-radius:11px;padding:11px 13px;cursor:pointer}
+  .signature input{margin-top:3px;accent-color:var(--kaki)}
+  .signature .txt b{display:block;font-size:.9rem;color:var(--brown)}
+  .signature .txt small{color:var(--ink-soft)}
+  .btn-go{width:100%;margin-top:8px;font-family:var(--display);font-size:1.05rem;color:#fff;background:linear-gradient(135deg,var(--kaki),var(--kaki-dark));border:none;border-radius:11px;padding:13px;cursor:pointer;letter-spacing:.06em;box-shadow:0 8px 18px -8px rgba(199,64,47,.6)}
+  .btn-go:disabled{opacity:.6;cursor:default}
+  .btn-ghost{font-family:var(--body);font-size:.9rem;color:var(--kaki-deep);background:#fff;border:1px solid var(--kaki);border-radius:9px;padding:9px 15px;cursor:pointer}
+
+  .tabs{display:flex;gap:6px;margin-bottom:14px}
+  .tab{flex:1;font-family:var(--display);font-size:.95rem;color:var(--ink-soft);background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px;cursor:pointer;letter-spacing:.04em}
+  .tab.on{color:#fff;background:linear-gradient(135deg,var(--kaki),var(--kaki-dark));border-color:var(--kaki)}
+  .draftbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .draftbar button{font-size:.82rem;color:var(--brown);background:#fff;border:1px solid var(--line);border-radius:9px;padding:7px 12px;cursor:pointer}
+  .mhelp{font-size:.78rem;color:var(--ink-soft);margin:-3px 0 6px}
+  .manual textarea{min-height:48px}
+
+  .stage{min-height:340px}
+  .empty{text-align:center;padding:50px 22px;color:var(--ink-soft);border:1px dashed var(--line);border-radius:14px;background:rgba(255,253,247,.7)}
+  .empty .big{width:64px;height:80px;opacity:.7;margin-bottom:6px}
+  .empty h3{font-family:var(--display);color:var(--brown);margin:.2em 0}
+
+  .loading{text-align:center;padding:50px 20px;color:var(--ink-soft)}
+  .loading .sway{width:54px;height:68px;animation:sway 1.6s ease-in-out infinite;transform-origin:50% 90%}
+  @keyframes sway{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  .tb-btn{font-family:var(--body);font-size:.84rem;color:var(--brown);background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 13px;cursor:pointer}
+  .tb-btn.primary{color:#fff;background:var(--kaki);border-color:var(--kaki)}
+  .tb-btn.ppt{color:#fff;background:var(--moss);border-color:var(--moss)}
+  .meta{font-size:.86rem;color:var(--ink-soft);margin:0 0 12px}
+
+  .sec{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--kaki);border-radius:13px;padding:16px 18px;margin:0 0 16px;box-shadow:var(--shadow);animation:rise .4s ease both}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .sec h3{font-family:var(--display);font-size:1.12rem;color:var(--brown);margin:0 0 4px;display:flex;align-items:center;gap:8px}
+  .sec .sub{font-size:.8rem;color:var(--ink-soft);margin:0 0 10px}
+  .blk{margin:10px 0}
+  .blk .bt{font-weight:700;color:var(--kaki-deep);font-size:.86rem;margin-bottom:3px}
+  .blk ul{margin:4px 0;padding-left:1.25em}.blk li{margin:3px 0}
+  .quote{background:#fdf4e8;border-left:4px solid var(--kaki);border-radius:7px;padding:8px 11px;color:#5d3a2c}
+  .desc{white-space:pre-wrap;background:#faf6ec;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.9rem}
+  .row2{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+  .row2:last-child{border-bottom:none}
+  .tcode{font-family:Consolas,monospace;color:var(--gold);font-weight:700;min-width:54px}
+  .cname{font-weight:700;color:var(--brown);min-width:130px}
+  .caim{color:var(--ink-soft);font-size:.88rem}
+  .scene{margin:9px 0;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#fff}
+  .scene-h{font-family:var(--display);font-weight:600;color:var(--brown);margin-bottom:4px}
+  .narr{margin:2px 0}
+  .dir{margin-top:5px;font-size:.85rem;color:var(--moss-deep);background:#eef0de;border-radius:6px;padding:5px 8px}
+  .chip2{display:inline-block;font-size:.8rem;color:var(--moss-deep);background:#eef0de;border:1px solid #d3d9b6;border-radius:999px;padding:3px 10px;margin:3px 5px 0 0}
+  .chip3{display:inline-block;font-size:.8rem;color:var(--gold);background:#fbf2db;border:1px solid #ecd9a6;border-radius:999px;padding:3px 10px;margin:3px 5px 0 0;font-weight:700}
+
+  /* WHY/WHAT/HOW・企画2案 */
+  .whyrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  @media(max-width:760px){.whyrow{grid-template-columns:1fr}}
+  .whycard{border:1px solid var(--line);border-radius:11px;padding:11px 13px;background:#fff}
+  .whycard.why{border-top:4px solid #C7402F}.whycard.what{border-top:4px solid #C8932B}.whycard.how{border-top:4px solid #6E7B4E}
+  .whycard .wt{font-family:var(--display);font-weight:600;font-size:.9rem;color:var(--brown);margin-bottom:5px;letter-spacing:.04em}
+  .whycard div{font-size:.9rem;margin:2px 0}
+  .props{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:760px){.props{grid-template-columns:1fr}}
+  .propcard{border:1px solid var(--line);border-radius:12px;padding:13px 14px;background:#fffdf7;box-shadow:0 4px 12px -9px rgba(107,58,34,.35)}
+  .propcard .plabel{display:inline-block;font-family:var(--display);font-weight:700;color:#fff;background:var(--kaki-dark);border-radius:7px;padding:2px 10px;font-size:.82rem;margin-bottom:6px}
+  .propcard .ptitle{font-family:var(--display);font-weight:600;color:var(--brown);font-size:1.02rem;margin-bottom:5px}
+  .propcard .prow{font-size:.88rem;margin:3px 0}
+  .propcard .prow b{color:var(--kaki-deep)}
+
+  /* 絵コンテ（コマ） */
+  .koma{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px}
+  .frame{flex:0 0 188px;border:1px solid var(--line);border-radius:11px;background:#fff;box-shadow:0 4px 12px -8px rgba(107,58,34,.35);overflow:hidden;display:flex;flex-direction:column}
+  .frame .fbar{display:flex;align-items:center;gap:6px;padding:6px 9px;background:linear-gradient(135deg,#fff6df,#f3e3a8);border-bottom:1px solid #ecd9a6}
+  .frame .fno{font-family:Consolas,monospace;font-weight:700;color:#7a5a14;background:#fff;border:1px solid #e7c766;border-radius:6px;padding:0 6px;font-size:.78rem}
+  .frame .fsec{font-size:.78rem;color:#8a6a1a;font-weight:700}
+  .frame .fcut{padding:9px 10px;font-size:.86rem;color:var(--ink);min-height:48px}
+  .frame .ftelop{margin:0 10px;font-size:.78rem;color:#fff;background:var(--kaki);border-radius:6px;padding:3px 7px;display:inline-block}
+  .frame .fvoice{padding:7px 10px 10px;font-size:.8rem;color:var(--ink-soft)}
+
+  /* うさうさ少納言 */
+  .shonagon{margin-top:22px;border:1px solid #e7d6a8;border-radius:16px;padding:16px 18px;
+    background:
+      radial-gradient(circle at 90% 10%, rgba(212,175,55,.14) 0 2px, transparent 3px),
+      radial-gradient(circle at 15% 80%, rgba(212,175,55,.12) 0 2px, transparent 3px),
+      linear-gradient(160deg,#fffaf0,#fdf3df);box-shadow:var(--shadow)}
+  .sho-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  .sho-head .bun{width:42px;height:42px;flex:none}
+  .sho-head b{font-family:var(--display);color:var(--brown);font-size:1.05rem}
+  .sho-head small{display:block;color:var(--ink-soft);font-size:.82rem}
+  .shonagon textarea{min-height:54px}
+  .sho-go{margin-top:8px;font-family:var(--display);color:#7a5a14;background:linear-gradient(135deg,#f3e3a8,#e7c766);border:1px solid #d8be72;border-radius:10px;padding:9px 18px;cursor:pointer;letter-spacing:.08em}
+  .sho-go:disabled{opacity:.6;cursor:default}
+  .sho-reply{margin-top:12px}
+  .sho-bubble{position:relative;background:#fff;border:1px solid #e7d6a8;border-radius:13px;padding:12px 14px;color:#3a322b;white-space:pre-wrap;line-height:1.85}
+  .sho-bubble b{color:var(--kaki-deep)}
+  .sho-load{color:var(--ink-soft);font-size:.9rem}
+
+  .err{background:#fdeeea;border:1px solid #f0c4b6;color:#9e3520;border-radius:11px;padding:16px 18px}
+  .err b{display:block;margin-bottom:5px;font-size:1rem}
+
+  .logpanel{margin-top:22px;border:1px solid var(--line);border-radius:12px;background:var(--paper);overflow:hidden}
+  .logpanel summary{cursor:pointer;list-style:none;padding:11px 18px;font-size:.9rem;color:var(--brown);display:flex;align-items:center;gap:9px}
+  .logpanel summary::-webkit-details-marker{display:none}
+  .logpanel .chev{margin-left:auto;transition:.2s}.logpanel[open] .chev{transform:rotate(90deg)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--moss);display:inline-block}
+  .dot.err{background:var(--kaki-deep)}
+  .log-tools{display:flex;gap:8px;padding:0 18px 8px}
+  .log-tools button{font-size:.8rem;border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 10px;cursor:pointer;color:var(--brown)}
+  #logBox{margin:0;padding:10px 18px 16px;font-family:Consolas,monospace;font-size:.78rem;color:#5b4a36;white-space:pre-wrap;max-height:220px;overflow:auto}
+  .lerr{color:#b3402a}.lwarn{color:#b07d1d}.lok{color:#5a7a3c}
+
+  footer{text-align:center;color:var(--ink-soft);font-size:.78rem;padding:18px 20px 40px}
+
+  .spark{animation:twinkle 3.2s ease-in-out infinite}
+  @keyframes twinkle{0%,100%{opacity:.3}50%{opacity:.85}}
+  @media(prefers-reduced-motion:reduce){.sway{animation:none}.sec{animation:none}.spark{animation:none}}
+
+  #printArea{display:none}
+  @media print{
+    @page{size:A4 portrait;margin:15mm}
+    body{background:#fff}
+    #bgwrap,header,.board,.grid,.shonagon,.logpanel,footer,.toast{display:none !important}
+    #printArea{display:block}
+    .p-h1{font-family:var(--display);color:var(--brown);font-size:20pt;margin:0 0 4pt}
+    .p-meta{color:#6b5e4e;font-size:10pt;margin:0 0 12pt}
+    .p-sec{border:1px solid #e3d6be;border-top:4px solid var(--kaki);border-radius:8px;padding:12px 14px;margin:0 0 10pt;page-break-inside:avoid}
+    .p-sec h2{font-family:var(--display);color:var(--brown);font-size:13pt;margin:0 0 6pt}
+    .p-sec ul{margin:4px 0;padding-left:18px}.p-sec li{font-size:10.5pt;margin:2px 0}
+    .p-sec p{font-size:10.5pt}
+    .p-row{font-size:10pt;margin:2px 0}
+  }
+</style>
+</head>
+<body>
+
+<div id="bgwrap" aria-hidden="true">
+  <svg xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="kaki" viewBox="0 0 48 56">
+        <ellipse cx="24" cy="34" rx="17" ry="15.5" fill="#ED6D46"/>
+        <path d="M9 32 C12 26 36 26 39 32 C36 30 12 30 9 32 Z" fill="#F39B72" opacity=".7"/>
+        <path d="M24 21 C19 16 12 15 8 18 C14 19 19 21 24 24 Z" fill="#6E7B4E"/>
+        <path d="M24 21 C29 16 36 15 40 18 C34 19 29 21 24 24 Z" fill="#6E7B4E"/>
+        <path d="M24 22 C21 16 21 13 24 10 C27 13 27 16 24 22 Z" fill="#586439"/>
+        <rect x="22.6" y="6" width="2.8" height="6" rx="1.4" fill="#6B3A22"/>
+      </symbol>
+      <symbol id="bun" viewBox="0 0 64 64">
+        <ellipse cx="24" cy="16" rx="6" ry="15" fill="#fff" stroke="#e6dcc8" stroke-width="1.2"/>
+        <ellipse cx="40" cy="16" rx="6" ry="15" fill="#fff" stroke="#e6dcc8" stroke-width="1.2"/>
+        <ellipse cx="24" cy="18" rx="2.6" ry="9" fill="#f3c2c9"/>
+        <ellipse cx="40" cy="18" rx="2.6" ry="9" fill="#f3c2c9"/>
+        <circle cx="32" cy="40" r="18" fill="#fff" stroke="#e6dcc8" stroke-width="1.2"/>
+        <circle cx="25" cy="38" r="2.3" fill="#3a322b"/>
+        <circle cx="39" cy="38" r="2.3" fill="#3a322b"/>
+        <path d="M32 43 l-2.4 2.4 h4.8 z" fill="#ED6D46"/>
+        <path d="M28 48 q4 3 8 0" stroke="#6B5E4E" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        <circle cx="19" cy="44" r="2.6" fill="#f7d2c4"/>
+        <circle cx="45" cy="44" r="2.6" fill="#f7d2c4"/>
+      </symbol>
+      <pattern id="kakiPat" width="150" height="170" patternUnits="userSpaceOnUse" patternTransform="rotate(-5)">
+        <use href="#kaki" x="20" y="18" width="34" height="40" opacity=".42"/>
+        <use href="#kaki" x="96" y="58" width="26" height="30" opacity=".34" transform="rotate(10 109 73)"/>
+        <use href="#kaki" x="48" y="104" width="30" height="35" opacity=".38" transform="rotate(-8 63 121)"/>
+        <use href="#kaki" x="116" y="128" width="22" height="26" opacity=".30"/>
+      </pattern>
+      <pattern id="kinpaku" width="230" height="250" patternUnits="userSpaceOnUse" patternTransform="rotate(8)">
+        <g fill="#C9A24B">
+          <rect x="24" y="30" width="11" height="7" transform="rotate(22 29 33)" opacity=".5"/>
+          <rect x="128" y="64" width="15" height="6" transform="rotate(-16 135 67)" opacity=".45"/>
+          <rect x="74" y="128" width="8" height="9" transform="rotate(36 78 132)" opacity=".5"/>
+          <rect x="182" y="158" width="12" height="6" transform="rotate(12 188 161)" opacity=".4"/>
+          <rect x="44" y="200" width="9" height="6" transform="rotate(-26 48 203)" opacity=".5"/>
+          <rect x="160" y="22" width="7" height="7" transform="rotate(42 163 25)" opacity=".4"/>
+          <rect x="98" y="186" width="13" height="6" transform="rotate(8 104 189)" opacity=".42"/>
+        </g>
+        <g fill="#E7C766">
+          <path class="spark" d="M108 100 l3.4 7.6 7.6 3.4 -7.6 3.4 -3.4 7.6 -3.4 -7.6 -7.6 -3.4 7.6 -3.4 z" opacity=".7"/>
+          <path class="spark" d="M204 214 l2.4 5.4 5.4 2.4 -5.4 2.4 -2.4 5.4 -2.4 -5.4 -5.4 -2.4 5.4 -2.4 z" opacity=".6"/>
+          <path class="spark" d="M30 150 l2 4.6 4.6 2 -4.6 2 -2 4.6 -2 -4.6 -4.6 -2 4.6 -2 z" opacity=".55"/>
+        </g>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="#FBF6EC"/>
+    <rect width="100%" height="100%" fill="url(#kakiPat)" opacity=".15"/>
+    <rect width="100%" height="100%" fill="url(#kinpaku)" opacity=".6"/>
+  </svg>
+</div>
+
+<header>
+  <svg class="header-kaki left" viewBox="0 0 48 56"><use href="#kaki"/></svg>
+  <svg class="header-kaki right" viewBox="0 0 48 56"><use href="#kaki"/></svg>
+  <span class="eyebrow">🐰 うさうさ研修工房</span>
+  <h1>柿のれん｜YouTube企画・台本・配信資料ジェネレーター</h1>
+  <p class="lede">テーマと条件から、1本の動画の<b>企画</b>・<b>絵コンテ(コマ)</b>・<b>台本</b>・<b>配信資料</b>をまとめて生成します。</p>
+  <div class="badges">
+    <span class="verpill">v1.6.0 PRO</span>
+    <span class="badge-gold">✨ 金箔和紙</span>
+    <span class="badge-soft">🍂 APIキー設定不要・内蔵Claudeで生成</span>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <details class="board" id="board" open>
+    <summary>
+      <span class="seal">柿</span>
+      <span class="brush">使ひ方</span>
+      <svg class="brushline" viewBox="0 0 220 16" aria-hidden="true"><path d="M4 9 C40 3 80 13 120 7 C160 2 200 11 216 6" stroke="#241f1b" stroke-width="3" fill="none" stroke-linecap="round" opacity=".65"/></svg>
+      <span class="chev">▸</span>
+    </summary>
+    <div class="note">
+      <h4>三つの手順</h4>
+      <ol>
+        <li><b>テーマと条件を入れて「企画をつくる」</b> — 動画の長さで構成のボリュームが変わります。<b>APIキーの設定は不要</b>です。</li>
+        <li><b>できた企画・絵コンテ・台本・配信資料を確認</b> — 気になったら「作り直す」で何度でも。</li>
+        <li><b>書き出し</b> — <b>企画書</b>／<b>台本（絵コンテ込み）</b>／<b>配信資料</b>の.md、全体コピー、PDF（印刷から保存）。</li>
+      </ol>
+      <div class="tips">
+        <span>🍂 <b>まず形を見たいとき：</b>「見本を見る」で書き出しも試せます。</span>
+        <span>🎞 <b>絵コンテ（コマ）：</b>有名なYouTube動画の構成パターン（強いつかみ→結論先出し→テンポ転換→山場→CTA）を参考に、秒数つきのコマを作ります。</span>
+        <span>🐰 <b>困ったら：</b>ページ下の「うさうさ少納言」が、やさしく相談に乗ります。</span>
+      </div>
+    </div>
+  </details>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="panel-head">
+        <svg class="ico" viewBox="0 0 48 56"><use href="#kaki"/></svg>
+        <div><h2>動画の設計図</h2><p>AIで作る／手動でつくる</p></div>
+      </div>
+
+      <div class="tabs">
+        <button type="button" class="tab on" id="tabAI" onclick="setMode('ai')">🤖 AIで作る</button>
+        <button type="button" class="tab" id="tabManual" onclick="setMode('manual')">✍️ 手動でつくる</button>
+      </div>
+      <div class="draftbar">
+        <button type="button" onclick="saveDraft()">💾 一次保存（.json）</button>
+        <button type="button" onclick="document.getElementById('draftFile').click()">📂 下書きを開く</button>
+        <input type="file" id="draftFile" accept=".json,application/json" hidden onchange="openDraftFile(event)">
+      </div>
+
+      <form id="designer" onsubmit="return false">
+        <div class="field">
+          <label class="lbl" for="topic">テーマ／トピック <span class="hint">必須</span></label>
+          <input type="text" id="topic" placeholder="例：干し柿の作り方／在宅ワーク机紹介／Python超入門" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();generate();}">
+        </div>
+        <div class="row">
+          <div class="field"><label class="lbl" for="genre">ジャンル</label>
+            <select id="genre"><option>解説・教育</option><option>ハウツー・チュートリアル</option><option>レビュー・紹介</option><option>Vlog・日常</option><option>エンタメ</option><option>対談・インタビュー</option><option>ゲーム実況</option></select></div>
+          <div class="field"><label class="lbl" for="length">動画の長さ</label>
+            <select id="length"><option value="ショート(〜60秒),3〜5">ショート（〜60秒）</option><option value="5〜8分,5〜7" selected>5〜8分</option><option value="10〜15分,7〜10">10〜15分</option><option value="20分以上,10〜14">20分以上</option><option value="1時間（長尺）,12〜16">1時間（長尺・2段生成）</option><option value="ライブ配信,8〜12(進行台本中心)">ライブ配信</option></select></div>
+        </div>
+        <div class="row">
+          <div class="field"><label class="lbl" for="audience">想定視聴者</label>
+            <select id="audience"><option>初心者・はじめての人</option><option>中級者・経験者</option><option>同業・専門家</option><option>幅広い一般視聴者</option></select></div>
+          <div class="field"><label class="lbl" for="tone">トーン</label>
+            <select id="tone"><option>フレンドリーで親しみやすく</option><option>落ち着いて丁寧に</option><option>テンポよく熱量高め</option><option>淡々と専門的に</option></select></div>
+        </div>
+        <div class="field"><label class="lbl" for="goal">目的（ゴール） <span class="hint">任意</span></label>
+          <textarea id="goal" placeholder="例：チャンネル登録を増やす／商品を知ってもらう／視聴維持率を上げる"></textarea></div>
+        <div class="field"><label class="lbl">含める要素</label>
+          <div class="chips" id="elements">
+            <label class="chip"><input type="checkbox" value="冒頭フック" checked><span>冒頭フック</span></label>
+            <label class="chip"><input type="checkbox" value="結論先出し" checked><span>結論先出し</span></label>
+            <label class="chip"><input type="checkbox" value="チャプター(タイムスタンプ)" checked><span>チャプター</span></label>
+            <label class="chip"><input type="checkbox" value="絵コンテ(コマ)" checked><span>絵コンテ(コマ)</span></label>
+            <label class="chip"><input type="checkbox" value="テロップ・SE指示"><span>テロップ・SE</span></label>
+            <label class="chip"><input type="checkbox" value="サムネ案"><span>サムネ案</span></label>
+            <label class="chip"><input type="checkbox" value="概要欄・タグ" checked><span>概要欄・タグ</span></label>
+            <label class="chip"><input type="checkbox" value="CTA(登録誘導)" checked><span>CTA</span></label>
+          </div></div>
+        <div class="field"><label class="signature">
+          <input type="checkbox" id="longmode">
+          <span class="txt"><b>📚 長尺モード（2段生成）</b><small>1時間など長い動画向け。企画→章ごとに台本を分割生成し、途中で切れるのを防ぎます（生成に少し時間がかかります）。</small></span>
+        </label></div>
+        <div class="field"><label class="signature">
+          <input type="checkbox" id="ramen">
+          <span class="txt"><b>🍜 うさうさラーメン店のたとえ話を使う</b><small>構成の考え方を、おなじみのラーメン店メタファーでやさしく補足します。</small></span>
+        </label></div>
+        <button type="button" class="btn-go" id="go" onclick="generate()">企画をつくる</button>
+      </form>
+
+      <div class="manual" id="manualPane" hidden>
+        <div class="field"><label class="lbl" for="m_topic">テーマ／トピック <span class="hint">必須</span></label>
+          <input type="text" id="m_topic" placeholder="例：干し柿の作り方（初心者向け）" autocomplete="off"></div>
+        <div class="field"><label class="lbl">WHY｜だれの・どんな課題 <span class="hint">企画の核</span></label>
+          <input type="text" id="m_who" placeholder="だれ（例：季節の手仕事を楽しみたい初心者）" autocomplete="off" style="margin-bottom:6px">
+          <input type="text" id="m_problem" placeholder="どんな課題（例：買うと高い・作り方が分からない）" autocomplete="off" style="margin-bottom:6px">
+          <input type="text" id="m_whynow" placeholder="なぜ今（例：渋柿が出回る季節）" autocomplete="off"></div>
+        <div class="field"><label class="lbl" for="m_what">WHAT｜提供価値</label>
+          <textarea id="m_what" placeholder="視聴者がこの動画で得られること・約束"></textarea></div>
+        <div class="field"><label class="lbl" for="m_proposals">企画2案（切り口くらべ）</label>
+          <p class="mhelp">1行＝<b>案名 | 切り口 | タイトル | つかみ | 差別化</b>（2行＝案A・案B）</p>
+          <textarea id="m_proposals" placeholder="案A | 失敗回避 | 失敗しない3つのコツ | 完成カット先出し | カビ対策に特化&#10;案B | ビフォーアフター | 渋柿が極上に変わる | 変化の対比 | 時短レシピ"></textarea></div>
+        <div class="field"><label class="lbl" for="m_titles">タイトル案 <span class="hint">1行に1つ</span></label>
+          <textarea id="m_titles" placeholder="【保存版】干し柿の作り方｜失敗しない3つのコツ&#10;渋柿が極上スイーツに！干し柿づくり完全ガイド"></textarea></div>
+        <div class="field"><label class="lbl" for="m_concept">企画概要</label>
+          <textarea id="m_concept" placeholder="どんな動画かを2〜4文で"></textarea></div>
+        <div class="row">
+          <div class="field"><label class="lbl" for="m_target">想定視聴者</label><input type="text" id="m_target" placeholder="季節の手仕事を楽しみたい初心者"></div>
+          <div class="field"><label class="lbl" for="m_minutes">想定尺(分)</label><input type="text" id="m_minutes" placeholder="9"></div>
+        </div>
+        <div class="field"><label class="lbl" for="m_hook">つかみ（冒頭15秒）</label>
+          <textarea id="m_hook" placeholder="最初の一言・見せる絵"></textarea></div>
+        <div class="field"><label class="lbl" for="m_storyboard">絵コンテ（コマ）</label>
+          <p class="mhelp">1行＝<b>秒数 | 画面内容 | テロップ | 声</b>（｜で区切り）</p>
+          <textarea id="m_storyboard" placeholder="0-5秒 | 完成カットのドアップ | 家で作れる干し柿 | 買うと高いあれ、家で作れます&#10;5-15秒 | 材料を一気見せ | コツは3つ | 先に結論をお伝えします"></textarea></div>
+        <div class="field"><label class="lbl" for="m_chapters">構成・チャプター</label>
+          <p class="mhelp">1行＝<b>時間 | 見出し | 狙い</b></p>
+          <textarea id="m_chapters" placeholder="0:00 | つかみ・完成形 | 期待を作る&#10;0:30 | 材料と道具 | 必要なものを紹介"></textarea></div>
+        <div class="field"><label class="lbl" for="m_script">台本</label>
+          <p class="mhelp">1行＝<b>場面 | ナレーション | ト書き(テロップ/SE/画面)</b></p>
+          <textarea id="m_script" placeholder="オープニング | 今日は渋柿から甘い干し柿を作ります | テロップ:家で作れる干し柿&#10;下処理 | 5秒だけ熱湯にくぐらせます | 手元アップ"></textarea></div>
+        <div class="field"><label class="lbl" for="m_thumbs">サムネ案 <span class="hint">1行に1つ</span></label>
+          <textarea id="m_thumbs" placeholder="完成した干し柿のドアップ＋「家で作れる」"></textarea></div>
+        <div class="field"><label class="lbl" for="m_desc">概要欄</label>
+          <textarea id="m_desc" placeholder="概要欄の本文（改行OK）"></textarea></div>
+        <div class="row">
+          <div class="field"><label class="lbl" for="m_tags">タグ <span class="hint">, 区切り</span></label><input type="text" id="m_tags" placeholder="干し柿, 作り方, 渋柿"></div>
+          <div class="field"><label class="lbl" for="m_hashtags">ハッシュタグ <span class="hint">空白区切り</span></label><input type="text" id="m_hashtags" placeholder="#干し柿 #手作り"></div>
+        </div>
+        <div class="field"><label class="lbl" for="m_cta">CTA（行動喚起）</label><input type="text" id="m_cta" placeholder="登録と通知ONをお願いします"></div>
+        <button class="btn-go" id="mgo" onclick="buildManualPlan()">この内容でつくる</button>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="empty" id="empty">
+        <svg class="big" viewBox="0 0 48 56"><use href="#kaki"/></svg>
+        <h3>ここに企画・絵コンテ・台本・配信資料が並びます</h3>
+        <p>設計図をうめて「企画をつくる」を押してください。<b>キー設定は不要</b>です。まずは「見本」で形と書き出しを試すこともできます。困ったら下の<b>うさうさ少納言</b>がやさしくお助けします。</p>
+        <button class="btn-ghost" onclick="showSample()">見本を見る</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="shonagon" id="shonagon">
+    <div class="sho-head">
+      <svg class="bun" viewBox="0 0 64 64"><use href="#bun"/></svg>
+      <div><b>うさうさ少納言にきく</b><small>困ったこと・迷いを、やさしく相談できます（みやびにお答えします）</small></div>
+    </div>
+    <textarea id="ask" placeholder="例：最初の5秒で何を見せれば離脱されない？／このテーマ、タイトルが弱い気がする…"></textarea>
+    <button class="sho-go" id="askGo" onclick="askShonagon()">相談する</button>
+    <div class="sho-reply" id="shoReply" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <details class="logpanel" id="logPanel">
+    <summary><span class="dot" id="logDot"></span>🐛 ログ（動作・エラーの記録）<span class="chev">▸</span></summary>
+    <div class="log-tools">
+      <button onclick="copyLog()">ログをコピー</button>
+      <button onclick="clearLog()">クリア</button>
+    </div>
+    <pre id="logBox"></pre>
+  </details>
+
+  <footer>うさうさ研修工房 ／ 柿のれん YouTube企画ジェネレーター PRO v1.6.0 ・ 2026-06-13 🐰🍂✨</footer>
+</div>
+
+<div id="printArea"></div>
+<div class="toast" id="toast" style="position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#2B2622;color:#fff;padding:10px 18px;border-radius:10px;font-size:.88rem;opacity:0;pointer-events:none;transition:.25s;z-index:50"></div>
+
+<script>
+/* ===================== ログ ===================== */
+var LOG=[];
+function log(level,msg){
+  var t=new Date().toLocaleTimeString('ja-JP',{hour12:false});
+  LOG.push({t:t,level:level,msg:msg});
+  var box=document.getElementById('logBox');
+  if(box){
+    var cls=level==='err'?'lerr':level==='warn'?'lwarn':level==='ok'?'lok':'';
+    box.innerHTML+='<span class="'+cls+'">['+esc(t)+'] '+esc(level.toUpperCase())+' '+esc(msg)+'</span>\n';
+  }
+  if(level==='err'){var d=document.getElementById('logDot');if(d)d.classList.add('err');}
+}
+function copyLog(){var txt=LOG.map(function(l){return '['+l.t+'] '+l.level.toUpperCase()+' '+l.msg;}).join('\n')||'(ログは空です)';copyText(txt,'ログをコピーしました 📋');}
+function clearLog(){LOG.length=0;document.getElementById('logBox').innerHTML='';document.getElementById('logDot').classList.remove('err');log('info','ログをクリアしました');}
+
+/* ===================== ユーティリティ ===================== */
+function esc(s){return(s==null?"":String(s)).replace(/[&<>]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;"})[c];});}
+function nl2br(s){return esc(s).replace(/\n/g,'<br>');}
+function arr(x){return (Object.prototype.toString.call(x)==='[object Array]')?x:[];}
+function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.style.opacity='1';clearTimeout(t._t);t._t=setTimeout(function(){t.style.opacity='0';},1900);}
+function todayStamp(){var d=new Date();function p(n){return(n<10?'0':'')+n;}return ''+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate());}
+var currentPlan=null,currentTopic="";
+var API="https://api.anthropic.com/v1/messages";
+
+/* ===================== プロンプト ===================== */
+function buildPrompt(){
+  var topic=document.getElementById('topic').value.trim();
+  var genre=document.getElementById('genre').value;
+  var lv=document.getElementById('length').value.split(','),length=lv[0],depth=lv[1];
+  var audience=document.getElementById('audience').value;
+  var tone=document.getElementById('tone').value;
+  var goal=document.getElementById('goal').value.trim();
+  var els=[].slice.call(document.querySelectorAll('#elements input:checked')).map(function(c){return c.value;});
+  var ramen=document.getElementById('ramen').checked;
+  return 'あなたはYouTube動画の企画・構成・台本づくりに長けた一流の動画プロデューサー兼放送作家です。以下の条件で、1本の動画の「企画・絵コンテ（コマ）・台本・配信資料」をまとめて作ってください。\n\n'+
+  '# 条件\n'+
+  '- テーマ/トピック: '+topic+'\n'+
+  '- ジャンル: '+genre+'\n'+
+  '- 動画の長さ: '+length+'（チャプター数の目安: '+depth+'）\n'+
+  '- 想定視聴者: '+audience+'\n'+
+  '- トーン: '+tone+'\n'+
+  '- 目的(ゴール): '+(goal||'テーマに沿って視聴者の満足と視聴維持を高める')+'\n'+
+  '- 含める要素: '+(els.join('、')||'おまかせ')+'\n'+
+  (ramen?'- 「うさうさラーメン店」というラーメン店のたとえ話を1か所だけ使い、構成の考え方をやさしく補足すること。\n':'')+
+  '\n# 出力ルール\n'+
+  '- 必ず日本語で書く。各テキストは簡潔に（冗長な前置きや繰り返しを避ける）。\n'+
+  '- why は企画の核「だれの・どんな課題・なぜ今」：who（具体的なペルソナ像）・problem（その人の悩み/課題）・why_now（なぜ今この動画か）。\n'+
+  '- what は提供価値（視聴者がこの動画で得られること・約束）を1〜2文。\n'+
+  '- proposals は切り口の異なる企画案を必ず2つ（label="案A"/"案B"・angle=切り口・title・hook=つかみ・point=差別化）。\n'+
+  '- title_ideas は3〜5個の、クリックしたくなるタイトル案。\n'+
+  '- hook は冒頭15秒の「つかみ」を1〜2文で。\n'+
+  '- storyboard は「絵コンテ（コマ）」。有名なYouTube動画でよく使われる構成（冒頭3〜5秒の強いフック、すぐに結論や価値を提示、テンポのよい場面転換、中盤の山場、最後の明確なCTA）を参考に、no（番号）・sec（"0-5秒"形式の目安）・cut（画面に映す内容）・telop（画面テロップ）・voice（ナレーション/セリフ）の配列で6〜8コマ。案Aを前提に作る。\n'+
+  '- chapters は time（"0:00"形式）・name（見出し）・aim（その場面の狙い）の配列。\n'+
+  '- script は scene（場面名）・narration（話す内容・セリフ。1〜3文で簡潔に）・direction（テロップ/SE/画面の指示。無ければ空文字）の配列で5〜7場面。\n'+
+  '- description は概要欄にそのまま貼れる本文（200字程度・改行可・タイムスタンプを含めてよい）。\n'+
+  '- tags は検索タグを8〜12個、hashtags は「#」付きを3〜5個。\n'+
+  '- cta は視聴後の行動喚起（登録・高評価・次の動画など）。\n'+
+  '- minutes は想定尺(分)を数値で。\n'+
+  '- 全体が長くなりすぎないよう簡潔にまとめ、必ず最後まで完結した正しいJSONを返す（途中で切らない）。\n'+
+  '- JSONオブジェクトのみを出力。前置き・後置き・マークダウンの囲みは一切書かない。\n\n'+
+  '# 出力フォーマット\n'+
+  '{"why":{"who":"...","problem":"...","why_now":"..."},"what":"...","proposals":[{"label":"案A","angle":"...","title":"...","hook":"...","point":"..."},{"label":"案B","angle":"...","title":"...","hook":"...","point":"..."}],"title_ideas":["..."],"concept":"...","target":"...","hook":"...","storyboard":[{"no":1,"sec":"0-5秒","cut":"...","telop":"...","voice":"..."}],"chapters":[{"time":"0:00","name":"...","aim":"..."}],"script":[{"scene":"オープニング","narration":"...","direction":"テロップ:〜"}],"thumbnail_ideas":["..."],"description":"...","tags":["..."],"hashtags":["#..."],"cta":"...","minutes":7}';
+}
+
+function buildAskPrompt(trouble){
+  return 'あなたは「うさうさ少納言」。平安の女房のように、やさしく、少しみやびな言葉づかいで話す、YouTube動画づくりの相談役のうさぎです。むずかしい専門用語は避け、相手を急かさず、前向きに励まします。\n\n'+
+  (currentTopic?'いま考えている動画のテーマ：'+currentTopic+'\n':'')+
+  'こまっていること：'+trouble+'\n\n'+
+  'やさしく、みやびな言葉で、具体的で実行しやすい助言を3つほど（各1〜2文）箇条書きで述べ、最後にひとことだけ、そっと励ましを添えてください。';
+}
+
+/* ===================== 解析 ===================== */
+function repairJson(text){
+  var start=text.indexOf('{');if(start<0)return text;
+  var s=text.slice(start),inStr=false,esc=false,cut=-1,i,ch;
+  for(i=0;i<s.length;i++){ch=s.charAt(i);
+    if(inStr){if(esc){esc=false;}else if(ch==='\\'){esc=true;}else if(ch==='"'){inStr=false;}continue;}
+    if(ch==='"'){inStr=true;continue;}
+    if(ch==='}'||ch===']'){cut=i;}
+  }
+  if(cut<0)return s;
+  var t=s.slice(0,cut+1).replace(/[\s,]+$/,'');
+  var stack=[],j,c2;inStr=false;esc=false;
+  for(j=0;j<t.length;j++){c2=t.charAt(j);
+    if(inStr){if(esc){esc=false;}else if(c2==='\\'){esc=true;}else if(c2==='"'){inStr=false;}continue;}
+    if(c2==='"'){inStr=true;continue;}
+    if(c2==='{')stack.push('}');else if(c2==='[')stack.push(']');else if(c2==='}'||c2===']'){if(stack.length)stack.pop();}
+  }
+  var close='';for(j=stack.length-1;j>=0;j--)close+=stack[j];
+  return t+close;
+}
+function parsePlan(text){
+  text=text.replace(/```json/gi,'').replace(/```/g,'').trim();
+  var s=text.indexOf('{'),e=text.lastIndexOf('}');
+  if(s<0)throw new Error('企画(JSON)を読み取れませんでした');
+  var raw=(e>s)?text.slice(s,e+1):text.slice(s);
+  var plan=null;
+  try{plan=JSON.parse(raw);}
+  catch(e1){
+    try{plan=JSON.parse(repairJson(text));if(typeof log==='function')log('warn','JSONが途中で切れていたため自動修復しました（一部が省略された可能性あり）');}
+    catch(e2){throw new Error('企画(JSON)を読み取れませんでした。内容が長すぎて途中で切れた可能性があります。動画の長さを「短め」にするか、「作り直す」をお試しください。');}
+  }
+  if(!plan||typeof plan!=='object'||Object.prototype.toString.call(plan)==='[object Array]')throw new Error('企画の形式が正しくありません');
+  if(!plan.concept&&!arr(plan.script).length&&!arr(plan.chapters).length&&!arr(plan.storyboard).length&&!arr(plan.proposals).length&&!(plan.why&&typeof plan.why==='object'&&(plan.why.who||plan.why.problem))&&!plan.what)throw new Error('企画の中身が空でした');
+  return plan;
+}
+
+/* ===================== 生成 ===================== */
+function callClaude(prompt,maxTokens){
+  return fetch(API,{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:maxTokens,messages:[{role:"user",content:prompt}]})
+  }).then(function(res){
+    log('info','API応答ステータス: '+res.status);
+    if(!res.ok){
+      return res.json().then(function(j){
+        var d=(j&&j.error&&j.error.message)?'：'+j.error.message:'';
+        throw new Error('生成に失敗しました（HTTP '+res.status+'）'+d);
+      },function(){throw new Error('生成に失敗しました（HTTP '+res.status+'）');});
+    }
+    return res.json();
+  }).then(function(data){
+    return (data.content||[]).filter(function(b){return b.type==="text";}).map(function(b){return b.text;}).join("");
+  });
+}
+
+function generate(){
+  var topic=document.getElementById('topic').value.trim();
+  if(!topic){toast('テーマを入力してください 🍂');log('warn','テーマ未入力のため生成を中止');return Promise.resolve();}
+  var lv=document.getElementById('length').value;
+  var lm=document.getElementById('longmode');
+  if((lm&&lm.checked)||lv.indexOf('長尺')>=0){return generateLong();}
+  var go=document.getElementById('go');go.disabled=true;go.textContent='つくっています…';
+  renderLoading();currentTopic=topic;
+  log('info','生成開始: テーマ「'+topic+'」（内蔵Claude / claude-sonnet-4-6）');
+  var started=(window.performance&&performance.now)?performance.now():Date.now();
+  return callClaude(buildPrompt(),8000).then(function(text){
+    var plan=parsePlan(text);
+    currentPlan=plan;renderPlan(plan);
+    var ms=Math.round(((window.performance&&performance.now)?performance.now():Date.now())-started);
+    log('ok','生成完了（'+ms+'ms）');
+  }).catch(function(err){
+    var m=err&&err.message?err.message:String(err);
+    if(m.indexOf('Failed to fetch')>=0||m.indexOf('NetworkError')>=0)m='ネットワークに接続できませんでした。通信環境をご確認ください。';
+    renderError(m);log('err','生成エラー: '+m);
+  }).then(function(){
+    var g=document.getElementById('go');g.disabled=false;g.textContent='企画をつくる';
+  });
+}
+
+/* ===================== うさうさ少納言 ===================== */
+function askShonagon(){
+  var t=document.getElementById('ask').value.trim();
+  if(!t){toast('相談したいことを入力してください 🐰');return Promise.resolve();}
+  var b=document.getElementById('askGo');b.disabled=true;b.textContent='たずねています…';
+  var rep=document.getElementById('shoReply');rep.hidden=false;rep.innerHTML='<div class="sho-load">うさうさ少納言が考えています…</div>';
+  log('info','うさうさ少納言に相談');
+  return callClaude(buildAskPrompt(t),1024).then(function(text){
+    rep.innerHTML='<div class="sho-bubble"><b>🐰 うさうさ少納言</b><br>'+nl2br(text)+'</div>';
+    log('ok','少納言の助言を表示');
+  }).catch(function(err){
+    var m=err&&err.message?err.message:String(err);
+    rep.innerHTML='<div class="sho-bubble"><b>🐰 うさうさ少納言</b><br>ただいま手が離せぬようです。少し時を置いて、もう一度お声がけくださいませ。<br><small style="color:#8a6a1a">（'+esc(m)+'）</small></div>';
+    log('err','少納言エラー: '+m);
+  }).then(function(){
+    var bb=document.getElementById('askGo');bb.disabled=false;bb.textContent='相談する';
+  });
+}
+
+/* ===================== 長尺モード（2段生成） ===================== */
+function _formCtx(){
+  return {
+    topic:document.getElementById('topic').value.trim(),
+    genre:document.getElementById('genre').value,
+    audience:document.getElementById('audience').value,
+    tone:document.getElementById('tone').value,
+    goal:document.getElementById('goal').value.trim(),
+    ramen:document.getElementById('ramen').checked
+  };
+}
+function buildPromptStage1(){
+  var c=_formCtx();
+  var lv=document.getElementById('length').value.split(','),length=lv[0],depth=lv[1];
+  var els=[].slice.call(document.querySelectorAll('#elements input:checked')).map(function(x){return x.value;});
+  return 'あなたはYouTube動画の企画・構成に長けた一流の動画プロデューサー兼放送作家です。まず長尺動画の【設計図（台本以外）】を作ります。\n\n'+
+  '# 条件\n'+
+  '- テーマ/トピック: '+c.topic+'\n'+
+  '- ジャンル: '+c.genre+'\n'+
+  '- 動画の長さ: '+length+'（章の数の目安: '+depth+'）\n'+
+  '- 想定視聴者: '+c.audience+'\n'+
+  '- トーン: '+c.tone+'\n'+
+  '- 目的(ゴール): '+(c.goal||'テーマに沿って視聴者の満足と視聴維持を高める')+'\n'+
+  '- 含める要素: '+(els.join('、')||'おまかせ')+'\n'+
+  (c.ramen?'- 「うさうさラーメン店」のたとえ話を1か所だけ使い、考え方をやさしく補足する。\n':'')+
+  '\n# 出力ルール\n'+
+  '- why は「だれの・どんな課題・なぜ今」：who・problem・why_now。\n'+
+  '- what は提供価値を1〜2文。\n'+
+  '- proposals は切り口の異なる企画案を必ず2つ（label/angle/title/hook/point）。\n'+
+  '- title_ideas は3〜5個、concept・target・hook も作る。\n'+
+  '- chapters は長さに合わせて'+depth+'章ほど、time（"0:00"形式）・name・aim。長尺なので章をしっかり分ける。\n'+
+  '- storyboard（絵コンテ）は8〜10コマ、no・sec・cut・telop・voice。\n'+
+  '- description（概要欄・章のタイムスタンプを含めてよい）・tags(8〜12)・hashtags(3〜5)・cta・minutes。\n'+
+  '- ★重要：script（台本）は必ず空配列 [] にする（台本はあとで章ごとに作るため、ここでは書かない）。\n'+
+  '- 全体を簡潔にし、必ず最後まで完結した正しいJSONを返す。JSONオブジェクトのみ（前後の文章やマークダウン囲みは書かない）。\n\n'+
+  '# 出力フォーマット\n'+
+  '{"why":{"who":"...","problem":"...","why_now":"..."},"what":"...","proposals":[{"label":"案A","angle":"...","title":"...","hook":"...","point":"..."},{"label":"案B","angle":"...","title":"...","hook":"...","point":"..."}],"title_ideas":["..."],"concept":"...","target":"...","hook":"...","storyboard":[{"no":1,"sec":"0-5秒","cut":"...","telop":"...","voice":"..."}],"chapters":[{"time":"0:00","name":"...","aim":"..."}],"script":[],"thumbnail_ideas":["..."],"description":"...","tags":["..."],"hashtags":["#..."],"cta":"...","minutes":60}';
+}
+function buildPromptStage2(batch,ctx,plan){
+  plan=plan||{};
+  return 'あなたは放送作家です。次の動画の【指定された章の台本だけ】を書きます。\n\n'+
+  '# 動画の前提\n'+
+  '- テーマ: '+ctx.topic+'\n'+
+  '- トーン: '+ctx.tone+'\n'+
+  '- 想定視聴者: '+ctx.audience+'\n'+
+  '- 企画概要: '+(plan.concept||'')+'\n'+
+  '- つかみ: '+(plan.hook||'')+'\n'+
+  (ctx.ramen?'- 必要なら「うさうさラーメン店」のたとえ話を控えめに使ってよい。\n':'')+
+  '\n# 台本を書く章（この章だけ・順番どおり）\n'+
+  batch.map(function(ch,i){ch=ch||{};return (i+1)+'. ['+(ch.time||'')+'] '+(ch.name||'')+'（狙い: '+(ch.aim||'')+'）';}).join('\n')+
+  '\n\n# 出力ルール\n'+
+  '- 各章につき2〜4場面。scene（どの章か分かる場面名）・narration（話す内容・セリフ。1〜3文）・direction（テロップ/SE/画面の指示。無ければ空文字）。\n'+
+  '- 上の章の順番どおりに並べる。\n'+
+  '- 必ず最後まで完結した正しいJSONを返す。{"script":[...]} というオブジェクトのみを出力（前後に文章やマークダウン囲みを書かない）。\n\n'+
+  '# 出力フォーマット\n'+
+  '{"script":[{"scene":"...","narration":"...","direction":"..."}]}';
+}
+function parseScenes(text){
+  text=String(text==null?'':text).replace(/```json/gi,'').replace(/```/g,'').trim();
+  var obj=null;
+  if(text.charAt(0)==='['){var b0=text.lastIndexOf(']');if(b0>0){try{obj={script:JSON.parse(text.slice(0,b0+1))};}catch(e0){obj=null;}}}
+  if(!obj){var s=text.indexOf('{'),e=text.lastIndexOf('}');if(s>=0&&e>s){try{obj=JSON.parse(text.slice(s,e+1));}catch(e1){try{obj=JSON.parse(repairJson(text));}catch(e2){obj=null;}}}}
+  if(!obj){var a=text.indexOf('['),b=text.lastIndexOf(']');if(a>=0&&b>a){try{obj={script:JSON.parse(text.slice(a,b+1))};}catch(e3){obj=null;}}}
+  var list=obj?arr(obj.script):[];
+  return list.filter(function(x){return x&&typeof x==='object'&&Object.prototype.toString.call(x)!=='[object Array]';}).map(function(x){return {scene:x.scene||'',narration:x.narration||'',direction:x.direction||''};});
+}
+function batchChapters(chs,size){var out=[],i;size=size||3;for(i=0;i<chs.length;i+=size)out.push(chs.slice(i,i+size));return out;}
+function generateLong(){
+  var topic=document.getElementById('topic').value.trim();
+  if(!topic){toast('テーマを入力してください 🍂');return Promise.resolve();}
+  var go=document.getElementById('go');go.disabled=true;go.textContent='生成中…';
+  currentTopic=topic;
+  document.getElementById('stage').innerHTML='<div class="loading"><svg class="sway" viewBox="0 0 48 56"><use href="#kaki"/></svg><p id="longProg">① 設計図（企画・章立て）を作っています…</p></div>';
+  log('info','長尺2段生成を開始: '+topic);
+  var ctx=_formCtx();
+  return callClaude(buildPromptStage1(),4096).then(function(t){
+    var plan=parsePlan(t);plan.script=[];currentPlan=plan;renderPlan(plan);
+    var chs=arr(plan.chapters);
+    if(!chs.length){log('warn','章が無いため台本分割をスキップ');return;}
+    var batches=batchChapters(chs,3),total=batches.length,done=0;
+    log('info','章 '+chs.length+'／台本バッチ '+total+' に分割して生成');
+    return batches.reduce(function(pr,batch){
+      return pr.then(function(){
+        toast('② 台本を生成中… ('+(done+1)+'/'+total+')');
+        return callClaude(buildPromptStage2(batch,ctx,plan),2048).then(function(tt){
+          var scenes=parseScenes(tt);
+          currentPlan.script=arr(currentPlan.script).concat(scenes);
+          done++;renderPlan(currentPlan);
+          log('ok','台本バッチ '+done+'/'+total+'：'+scenes.length+'場面を追加');
+        },function(err){done++;log('warn','台本バッチ '+done+'/'+total+' 失敗（スキップ）: '+(err&&err.message?err.message:err));});
+      });
+    },Promise.resolve());
+  }).then(function(){
+    var n=arr(currentPlan&&currentPlan.script).length;
+    log('ok','長尺2段生成が完了（台本 '+n+'場面）');toast('長尺の企画＋台本ができました 🍂');
+  }).catch(function(err){
+    var m=err&&err.message?err.message:String(err);
+    if(m.indexOf('Failed to fetch')>=0||m.indexOf('NetworkError')>=0)m='ネットワークに接続できませんでした。通信環境をご確認ください。';
+    renderError(m);log('err','長尺生成エラー: '+m);
+  }).then(function(){var g=document.getElementById('go');g.disabled=false;g.textContent='企画をつくる';});
+}
+
+function renderLoading(){
+  document.getElementById('stage').innerHTML='<div class="loading"><svg class="sway" viewBox="0 0 48 56"><use href="#kaki"/></svg><p>企画・絵コンテ・台本・配信資料を考えています…</p></div>';
+}
+function renderError(msg){
+  document.getElementById('stage').innerHTML='<div class="err"><b>うまく生成できませんでした</b>'+esc(msg)+'<br>もう一度お試しください。</div>'+
+  '<div class="sho-bubble" style="margin-top:12px"><b>🐰 うさうさ少納言</b><br>あわてずともよいのです。通信を確かめて、いま一度お試しあれ。下の「うさうさ少納言にきく」で、お困りごとも伺いますよ。</div>';
+}
+
+/* ===================== 描画 ===================== */
+function listHtml(items){var li=arr(items).map(function(x){return '<li>'+esc(x)+'</li>';}).join('');return li?'<ul>'+li+'</ul>':'';}
+
+function renderPlan(p){
+  var html='<div class="toolbar">'+
+    '<button class="tb-btn primary" onclick="copyAll()">全体をコピー</button>'+
+    '<button class="tb-btn" onclick="dlMemo()">メモ(.txt)</button>'+
+    '<button class="tb-btn" onclick="dlKikaku()">企画書(.md)</button>'+
+    '<button class="tb-btn" onclick="dlNotion()">Notion(.md)</button>'+
+    '<button class="tb-btn" onclick="dlDaihon()">台本(.md)</button>'+
+    '<button class="tb-btn" onclick="dlActress()">台本(女優台本風).md</button>'+
+    '<button class="tb-btn ppt" onclick="dlShiryo()">配信資料(.md)</button>'+
+    '<button class="tb-btn" onclick="dlCsv()">CSV(.csv)</button>'+
+    '<button class="tb-btn" onclick="dlExcel()">Excel(.xlsx)</button>'+
+    '<button class="tb-btn" onclick="dlWord()">Word(.docx)</button>'+
+    '<button class="tb-btn ppt" onclick="exportPptx()">PPT(.pptx)＋台本ノート</button>'+
+    '<button class="tb-btn" onclick="exportPdf()">PDF（印刷）</button>'+
+    '<button class="tb-btn" onclick="saveDraft()">一次保存(.json)</button>'+
+    '<button class="tb-btn" onclick="editManual()">手動で編集</button>'+
+    '<button class="tb-btn" onclick="generate()">作り直す</button>'+
+  '</div>';
+  html+='<p class="meta">テーマ：'+esc(currentTopic)+(p.minutes?'　／　想定尺：約'+esc(p.minutes)+'分':'')+(p.target?'　／　対象：'+esc(p.target):'')+'</p>';
+
+  // WHY → WHAT → HOW（企画の核）
+  var why=(p.why&&typeof p.why==='object'&&Object.prototype.toString.call(p.why)!=='[object Array]')?p.why:{};
+  if(why.who||why.problem||why.why_now||p.what){
+    html+='<div class="sec" style="border-top-color:#C7402F">'+
+      '<h3>🧭 企画の核（WHY → WHAT → HOW）</h3><p class="sub">だれの・どんな課題を・どう解決するか</p>'+
+      '<div class="whyrow">'+
+        '<div class="whycard why"><div class="wt">WHY｜だれの・どんな課題</div>'+
+          (why.who?'<div><b>だれ：</b>'+esc(why.who)+'</div>':'')+
+          (why.problem?'<div><b>課題：</b>'+esc(why.problem)+'</div>':'')+
+          (why.why_now?'<div><b>なぜ今：</b>'+esc(why.why_now)+'</div>':'')+
+        '</div>'+
+        '<div class="whycard what"><div class="wt">WHAT｜提供価値</div><div>'+esc(p.what||'')+'</div></div>'+
+        '<div class="whycard how"><div class="wt">HOW｜どう伝えるか</div><div>下の「絵コンテ・構成・台本」で具体化します。</div></div>'+
+      '</div>'+
+    '</div>';
+  }
+  // 企画2案（切り口くらべ）
+  var props=arr(p.proposals);
+  if(props.length){
+    html+='<div class="sec" style="border-top-color:#9E4A2E">'+
+      '<h3>🅰️ 企画2案（切り口くらべ）</h3><p class="sub">違う切り口で2案。良い方を選んで磨けます</p><div class="props">'+
+      props.map(function(pp){pp=pp||{};return '<div class="propcard"><span class="plabel">'+esc(pp.label||'案')+'</span>'+
+        (pp.title?'<div class="ptitle">'+esc(pp.title)+'</div>':'')+
+        (pp.angle?'<div class="prow"><b>切り口：</b>'+esc(pp.angle)+'</div>':'')+
+        (pp.hook?'<div class="prow"><b>つかみ：</b>'+esc(pp.hook)+'</div>':'')+
+        (pp.point?'<div class="prow"><b>差別化：</b>'+esc(pp.point)+'</div>':'')+
+      '</div>';}).join('')+
+    '</div></div>';
+  }
+
+  // 企画
+  html+='<div class="sec" style="border-top-color:#ED6D46">'+
+    '<h3>📺 企画</h3><p class="sub">タイトル案・コンセプト・つかみ・サムネ</p>'+
+    (arr(p.title_ideas).length?'<div class="blk"><div class="bt">タイトル案</div>'+listHtml(p.title_ideas)+'</div>':'')+
+    (p.concept?'<div class="blk"><div class="bt">企画概要</div><div>'+esc(p.concept)+'</div></div>':'')+
+    (p.hook?'<div class="blk"><div class="bt">つかみ（冒頭15秒）</div><div class="quote">'+esc(p.hook)+'</div></div>':'')+
+    (arr(p.thumbnail_ideas).length?'<div class="blk"><div class="bt">サムネ案</div>'+listHtml(p.thumbnail_ideas)+'</div>':'')+
+  '</div>';
+
+  // 絵コンテ（コマ）
+  var koma=arr(p.storyboard).map(function(k,i){return '<div class="frame">'+
+      '<div class="fbar"><span class="fno">'+esc(k.no||i+1)+'</span><span class="fsec">'+esc(k.sec||'')+'</span></div>'+
+      '<div class="fcut">'+esc(k.cut||'')+'</div>'+
+      (k.telop?'<div class="ftelop">'+esc(k.telop)+'</div>':'')+
+      (k.voice?'<div class="fvoice">🎙 '+esc(k.voice)+'</div>':'<div class="fvoice"></div>')+
+    '</div>';}).join('');
+  if(koma){
+    html+='<div class="sec" style="border-top-color:#C8932B">'+
+      '<h3>🎞 絵コンテ（コマ）</h3><p class="sub">有名YouTube動画の構成を参考にした、秒数つきのコマ割り</p>'+
+      '<div class="koma">'+koma+'</div>'+
+    '</div>';
+  }
+
+  // 台本
+  var chap=arr(p.chapters).map(function(ch){return '<div class="row2"><span class="tcode">'+esc(ch.time)+'</span><span class="cname">'+esc(ch.name)+'</span><span class="caim">'+esc(ch.aim)+'</span></div>';}).join('');
+  var scenes=arr(p.script).map(function(sc){return '<div class="scene"><div class="scene-h">'+esc(sc.scene)+'</div>'+(sc.narration?'<div class="narr">'+esc(sc.narration)+'</div>':'')+(sc.direction?'<div class="dir">🎬 '+esc(sc.direction)+'</div>':'')+'</div>';}).join('');
+  html+='<div class="sec" style="border-top-color:#6B3A22">'+
+    '<h3>🎬 台本</h3><p class="sub">構成（チャプター）と読み上げ台本</p>'+
+    (chap?'<div class="blk"><div class="bt">構成・チャプター</div>'+chap+'</div>':'')+
+    (scenes?'<div class="blk"><div class="bt">台本</div>'+scenes+'</div>':'')+
+  '</div>';
+
+  // 配信資料
+  var tags=arr(p.tags).map(function(t){return '<span class="chip2">'+esc(t)+'</span>';}).join('');
+  var hts=arr(p.hashtags).map(function(t){return '<span class="chip3">'+esc(t)+'</span>';}).join('');
+  html+='<div class="sec" style="border-top-color:#6E7B4E">'+
+    '<h3>📣 配信資料</h3><p class="sub">概要欄・タグ・ハッシュタグ・CTA</p>'+
+    (p.description?'<div class="blk"><div class="bt">概要欄</div><div class="desc">'+esc(p.description)+'</div></div>':'')+
+    (tags?'<div class="blk"><div class="bt">タグ</div><div>'+tags+'</div></div>':'')+
+    (hts?'<div class="blk"><div class="bt">ハッシュタグ</div><div>'+hts+'</div></div>':'')+
+    (p.cta?'<div class="blk"><div class="bt">CTA（行動喚起）</div><div class="quote">'+esc(p.cta)+'</div></div>':'')+
+  '</div>';
+
+  document.getElementById('stage').innerHTML=html;
+}
+
+/* ===================== 書き出し ===================== */
+function planToKikaku(){
+  var p=currentPlan||{},md='# '+currentTopic+'　企画書\n\n';
+  var why=(p.why&&typeof p.why==='object'&&Object.prototype.toString.call(p.why)!=='[object Array]')?p.why:{};
+  if(why.who||why.problem||why.why_now||p.what){
+    md+='## 企画の核（WHY → WHAT → HOW）\n';
+    md+='- **WHY だれ**：'+(why.who||'')+'\n';
+    md+='- **WHY 課題**：'+(why.problem||'')+'\n';
+    md+='- **WHY なぜ今**：'+(why.why_now||'')+'\n';
+    md+='- **WHAT 提供価値**：'+(p.what||'')+'\n';
+    md+='- **HOW 伝え方**：絵コンテ・構成・台本で具体化\n\n';
+  }
+  if(arr(p.proposals).length){
+    md+='## 企画2案（切り口くらべ）\n';
+    arr(p.proposals).forEach(function(pp){pp=pp||{};md+='### '+(pp.label||'案')+'：'+(pp.title||'')+'\n- 切り口：'+(pp.angle||'')+'\n- つかみ：'+(pp.hook||'')+'\n- 差別化：'+(pp.point||'')+'\n';});
+    md+='\n';
+  }
+  if(arr(p.title_ideas).length){md+='## タイトル案\n';arr(p.title_ideas).forEach(function(t){md+='- '+t+'\n';});md+='\n';}
+  if(p.concept)md+='## 企画概要\n'+p.concept+'\n\n';
+  if(p.target)md+='**想定視聴者**：'+p.target+'\n\n';
+  if(p.hook)md+='## つかみ（冒頭15秒）\n> '+p.hook+'\n\n';
+  if(arr(p.thumbnail_ideas).length){md+='## サムネ案\n';arr(p.thumbnail_ideas).forEach(function(t){md+='- '+t+'\n';});md+='\n';}
+  md+='---\n_うさうさ研修工房 ／ 柿のれん YouTube企画ジェネレーター PRO v1.6.0 より 🐰🍂_\n';
+  return md;
+}
+function planToDaihon(){
+  var p=currentPlan||{},md='# '+currentTopic+'　台本'+(p.minutes?'（約'+p.minutes+'分）':'')+'\n\n';
+  if(arr(p.storyboard).length){md+='## 絵コンテ（コマ）\n';arr(p.storyboard).forEach(function(k,i){md+='### コマ'+(k.no||i+1)+'　['+(k.sec||'')+']\n';if(k.cut)md+='- 画面：'+k.cut+'\n';if(k.telop)md+='- テロップ：'+k.telop+'\n';if(k.voice)md+='- 声：'+k.voice+'\n';md+='\n';});}
+  if(arr(p.chapters).length){md+='## 構成・チャプター\n';arr(p.chapters).forEach(function(ch){md+='- `'+(ch.time||'')+'` **'+(ch.name||'')+'**'+(ch.aim?' — '+ch.aim:'')+'\n';});md+='\n';}
+  if(arr(p.script).length){md+='## 台本\n';arr(p.script).forEach(function(sc){md+='### '+(sc.scene||'')+'\n';if(sc.narration)md+=sc.narration+'\n';if(sc.direction)md+='\n> 🎬 '+sc.direction+'\n';md+='\n';});}
+  md+='---\n_台本（うさうさ研修工房）🐰_\n';
+  return md;
+}
+function planToShiryo(){
+  var p=currentPlan||{},md='# '+currentTopic+'　配信資料\n\n';
+  if(p.description)md+='## 概要欄\n'+p.description+'\n\n';
+  if(arr(p.tags).length)md+='## タグ\n'+arr(p.tags).join(', ')+'\n\n';
+  if(arr(p.hashtags).length)md+='## ハッシュタグ\n'+arr(p.hashtags).join(' ')+'\n\n';
+  if(p.cta)md+='## CTA\n'+p.cta+'\n\n';
+  md+='---\n_配信資料（うさうさ研修工房）🐰🍂_\n';
+  return md;
+}
+function planToMarkdown(){return planToKikaku()+'\n'+planToDaihon()+'\n'+planToShiryo();}
+
+function saveBlob(content,filename,mime){
+  var blob=new Blob([content],{type:mime});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(a.href);},1500);
+}
+function safeName(){return (currentTopic||'動画企画').replace(/[\\/:*?"<>|]/g,'_');}
+function copyText(text,okMsg){
+  var done=function(){toast(okMsg);};
+  function fb(){var ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch(e){toast('コピーできませんでした');}document.body.removeChild(ta);}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,fb);}else{fb();}
+}
+function copyAll(){if(!currentPlan)return;copyText(planToMarkdown(),'全体をコピーしました 🍂');log('ok','全体をコピー');}
+function dlKikaku(){if(!currentPlan)return;var ns=nowStamp();var fn=safeName()+'_kikaku_'+ns.file+'.md';saveBlob(exportHeaderLines(fn,ns)+'\n\n'+planToKikaku(),fn,'text/markdown;charset=utf-8');toast('企画書を保存しました 📺');log('ok','企画書(.md)を保存: '+fn);}
+function dlDaihon(){if(!currentPlan)return;var ns=nowStamp();var fn=safeName()+'_daihon_'+ns.file+'.md';saveBlob(exportHeaderLines(fn,ns)+'\n\n'+planToDaihon(),fn,'text/markdown;charset=utf-8');toast('台本を保存しました 🎬');log('ok','台本(.md)を保存: '+fn);}
+function dlShiryo(){if(!currentPlan)return;var ns=nowStamp();var fn=safeName()+'_haishin_'+ns.file+'.md';saveBlob(exportHeaderLines(fn,ns)+'\n\n'+planToShiryo(),fn,'text/markdown;charset=utf-8');toast('配信資料を保存しました 📣');log('ok','配信資料(.md)を保存: '+fn);}
+
+/* ===================== 印刷（PDF） ===================== */
+function buildPrintHtml(){
+  var p=currentPlan||{};
+  var h='<div class="p-h1">'+esc(currentTopic)+'</div>';
+  h+='<div class="p-meta">YouTube企画・絵コンテ・台本・配信資料'+(p.minutes?' ／ 想定尺 約'+esc(p.minutes)+'分':'')+(p.target?' ／ 対象 '+esc(p.target):'')+' ／ うさうさ研修工房</div>';
+  var why=(p.why&&typeof p.why==='object'&&Object.prototype.toString.call(p.why)!=='[object Array]')?p.why:{};
+  if(why.who||why.problem||why.why_now||p.what){
+    h+='<div class="p-sec"><h2>🧭 企画の核（WHY → WHAT → HOW）</h2>';
+    if(why.who)h+='<div class="p-row"><b>WHY だれ</b>：'+esc(why.who)+'</div>';
+    if(why.problem)h+='<div class="p-row"><b>WHY 課題</b>：'+esc(why.problem)+'</div>';
+    if(why.why_now)h+='<div class="p-row"><b>WHY なぜ今</b>：'+esc(why.why_now)+'</div>';
+    if(p.what)h+='<div class="p-row"><b>WHAT 提供価値</b>：'+esc(p.what)+'</div>';
+    h+='<div class="p-row"><b>HOW</b>：絵コンテ・構成・台本で具体化</div></div>';
+  }
+  if(arr(p.proposals).length){
+    h+='<div class="p-sec"><h2>🅰️ 企画2案（切り口くらべ）</h2>';
+    arr(p.proposals).forEach(function(pp){pp=pp||{};h+='<div class="p-row"><b>'+esc(pp.label||'案')+'</b>：'+esc(pp.title||'')+'（切り口:'+esc(pp.angle||'')+'／つかみ:'+esc(pp.hook||'')+'／差別化:'+esc(pp.point||'')+'）</div>';});
+    h+='</div>';
+  }
+  h+='<div class="p-sec"><h2>📺 企画</h2>';
+  if(arr(p.title_ideas).length){h+='<p><b>タイトル案</b></p><ul>'+arr(p.title_ideas).map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ul>';}
+  if(p.concept)h+='<p><b>企画概要</b>：'+esc(p.concept)+'</p>';
+  if(p.hook)h+='<p><b>つかみ</b>：'+esc(p.hook)+'</p>';
+  if(arr(p.thumbnail_ideas).length){h+='<p><b>サムネ案</b></p><ul>'+arr(p.thumbnail_ideas).map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ul>';}
+  h+='</div>';
+  if(arr(p.storyboard).length){
+    h+='<div class="p-sec"><h2>🎞 絵コンテ（コマ）</h2>';
+    arr(p.storyboard).forEach(function(k,i){h+='<div class="p-row"><b>コマ'+esc(k.no||i+1)+'</b> ['+esc(k.sec||'')+'] '+esc(k.cut||'')+(k.telop?'　テロップ:'+esc(k.telop):'')+(k.voice?'　声:'+esc(k.voice):'')+'</div>';});
+    h+='</div>';
+  }
+  h+='<div class="p-sec"><h2>🎬 台本</h2>';
+  arr(p.chapters).forEach(function(ch){h+='<div class="p-row"><b>'+esc(ch.time)+'</b>　'+esc(ch.name)+(ch.aim?'（'+esc(ch.aim)+'）':'')+'</div>';});
+  arr(p.script).forEach(function(sc){h+='<div class="p-row"><b>'+esc(sc.scene)+'</b>：'+esc(sc.narration||'')+(sc.direction?'　〔'+esc(sc.direction)+'〕':'')+'</div>';});
+  h+='</div>';
+  h+='<div class="p-sec"><h2>📣 配信資料</h2>';
+  if(p.description)h+='<p><b>概要欄</b><br>'+esc(p.description).replace(/\n/g,'<br>')+'</p>';
+  if(arr(p.tags).length)h+='<p><b>タグ</b>：'+esc(arr(p.tags).join(', '))+'</p>';
+  if(arr(p.hashtags).length)h+='<p><b>ハッシュタグ</b>：'+esc(arr(p.hashtags).join(' '))+'</p>';
+  if(p.cta)h+='<p><b>CTA</b>：'+esc(p.cta)+'</p>';
+  h+='</div>';
+  return h;
+}
+function exportPdf(){
+  if(!currentPlan)return;
+  document.getElementById('printArea').innerHTML=buildPrintHtml();
+  log('info','PDF（印刷ダイアログ）を起動。保存先で「PDFに保存」を選んでください。');
+  toast('印刷ダイアログから「PDFに保存」を選んでください 🖨');
+  setTimeout(function(){window.print();},120);
+}
+
+/* ===================== 見本 ===================== */
+function showSample(){
+  currentTopic='干し柿の作り方（初心者向け）';
+  currentPlan={
+    why:{who:"季節の手仕事を楽しみたい料理初心者",problem:"買うと高い・カビが心配で作り方が分からない",why_now:"渋柿が安く出回る秋〜初冬の旬"},
+    what:"家のベランダで、失敗せず甘い干し柿を作れるようになる。",
+    proposals:[
+      {label:"案A",angle:"失敗回避ハウツー",title:"【保存版】干し柿の作り方｜失敗しない3つのコツ",hook:"完成カットを先出しして「家で作れる」と提示",point:"カビ対策（熱湯5秒・風通し）に特化"},
+      {label:"案B",angle:"ビフォーアフター",title:"渋柿が極上スイーツに！干し柿づくり完全ガイド",hook:"渋柿→干し柿の変化を対比で見せる",point:"変化のドラマと時短の見せ方で差別化"}
+    ],
+    title_ideas:["【保存版】干し柿の作り方｜失敗しない3つのコツ","渋柿が極上スイーツに！干し柿づくり完全ガイド","初めてでも甘くなる 干し柿の吊るし方"],
+    concept:"渋柿を使って自宅で干し柿を作る手順を、下処理から完成・保存までやさしく解説する初心者向けハウツー。",
+    target:"季節の手仕事を楽しみたい料理初心者",
+    hook:"「買うと高い干し柿、実は家のベランダで作れます」と完成カットを先に見せて引き込む。",
+    storyboard:[
+      {no:1,sec:"0-5秒",cut:"完成した干し柿のドアップ",telop:"家で作れる干し柿",voice:"買うと高いあれ、実は家で作れます。"},
+      {no:2,sec:"5-15秒",cut:"今日の結論テロップ＋材料を一気見せ",telop:"コツは3つだけ",voice:"今日は失敗しない3つのコツを先にお伝えします。"},
+      {no:3,sec:"15-90秒",cut:"渋柿の皮むき手元アップ",telop:"皮は薄く",voice:"皮を薄くむくのがポイント。"},
+      {no:4,sec:"90-150秒",cut:"熱湯に5秒くぐらせる",telop:"熱湯5秒＝カビ予防",voice:"これがカビ予防の決め手です。"},
+      {no:5,sec:"150-300秒",cut:"ひもで吊るす・間隔の比較",telop:"間隔は拳ひとつ",voice:"風通しが甘さを決めます。"},
+      {no:6,sec:"300-480秒",cut:"数日後の揉み作業",telop:"揉んで甘く",voice:"途中で軽く揉むと、ぐっと甘くなります。"},
+      {no:7,sec:"480-540秒",cut:"完成＆保存容器",telop:"冷凍で長持ち",voice:"完成。保存は冷凍がおすすめ。"},
+      {no:8,sec:"540秒-",cut:"次回予告＋登録ボタン演出",telop:"登録で続報",voice:"作ってみたい人は登録してね。"}
+    ],
+    chapters:[
+      {time:"0:00",name:"つかみ・完成形",aim:"完成した干し柿を見せて期待を作る"},
+      {time:"0:30",name:"材料と道具",aim:"渋柿・ひも・道具を紹介"},
+      {time:"2:00",name:"皮むき〜熱湯消毒",aim:"カビ対策の下処理"},
+      {time:"4:30",name:"吊るし方",aim:"間隔と風通しのコツ"},
+      {time:"6:30",name:"乾燥と手入れ",aim:"甘く仕上げる揉みのタイミング"},
+      {time:"8:00",name:"完成・保存・まとめ",aim:"保存方法とCTA"}
+    ],
+    script:[
+      {scene:"オープニング",narration:"こんにちは。今日は渋柿から甘い干し柿を作ります。",direction:"テロップ:「家で作れる干し柿」／SE:明るいジングル"},
+      {scene:"下処理",narration:"皮をむいたら、5秒だけ熱湯にくぐらせます。これがカビ予防のコツです。",direction:"画面:手元アップ／テロップ:「熱湯5秒」"},
+      {scene:"まとめ",narration:"2週間ほどで完成です。気になった方はチャンネル登録で続報をどうぞ。",direction:"テロップ:登録ボタン誘導"}
+    ],
+    thumbnail_ideas:["完成した干し柿のドアップ＋「家で作れる」の大文字","Before/After：渋柿→干し柿の対比カット"],
+    description:"渋柿から干し柿を作る手順を初心者向けに解説しました。\n\n0:00 つかみ・完成形\n0:30 材料と道具\n2:00 下処理\n4:30 吊るし方\n6:30 乾燥と手入れ\n8:00 完成・保存\n\n※カビが心配な方は熱湯消毒と風通しを丁寧に。",
+    tags:["干し柿","干し柿 作り方","渋柿","保存食","和風スイーツ","季節の手仕事","料理初心者","ベランダ","手作り","干し柿 コツ"],
+    hashtags:["#干し柿","#手作り","#和風"],
+    cta:"作ってみたい方はチャンネル登録と通知ONを。コメントで渋柿の品種も教えてください。",
+    minutes:9
+  };
+  renderPlan(currentPlan);
+  toast('これは見本です。書き出しも試せます 🍂');
+  log('info','見本データを読み込み（干し柿）');
+}
+
+/* ===================== モード切替・手動作成 ===================== */
+function setMode(m){
+  var ai=document.getElementById('designer'),mp=document.getElementById('manualPane');
+  var ta=document.getElementById('tabAI'),tm=document.getElementById('tabManual');
+  if(m==='manual'){if(ai)ai.hidden=true;if(mp)mp.hidden=false;if(tm)tm.classList.add('on');if(ta)ta.classList.remove('on');}
+  else{if(mp)mp.hidden=true;if(ai)ai.hidden=false;if(ta)ta.classList.add('on');if(tm)tm.classList.remove('on');}
+}
+function _lines(v){return (v==null?'':String(v)).split('\n').map(function(x){return x.replace(/^\s+|\s+$/g,'');}).filter(function(x){return x.length;});}
+function _pipe(s){return String(s).split('|').map(function(x){return x.replace(/^\s+|\s+$/g,'');});}
+function _val(id){var el=document.getElementById(id);return el?el.value:'';}
+function _trim(s){return (s==null?'':String(s)).replace(/^\s+|\s+$/g,'');}
+function buildManualPlan(){
+  var topic=_trim(_val('m_topic'));
+  var plan={
+    why:{who:_trim(_val('m_who')),problem:_trim(_val('m_problem')),why_now:_trim(_val('m_whynow'))},
+    what:_trim(_val('m_what')),
+    proposals:_lines(_val('m_proposals')).map(function(l){var a=_pipe(l);return {label:a[0]||'案',angle:a[1]||'',title:a[2]||'',hook:a[3]||'',point:a[4]||''};}),
+    title_ideas:_lines(_val('m_titles')),
+    concept:_trim(_val('m_concept')),
+    target:_trim(_val('m_target')),
+    hook:_trim(_val('m_hook')),
+    storyboard:_lines(_val('m_storyboard')).map(function(l,i){var a=_pipe(l);return {no:i+1,sec:a[0]||'',cut:a[1]||'',telop:a[2]||'',voice:a[3]||''};}),
+    chapters:_lines(_val('m_chapters')).map(function(l){var a=_pipe(l);return {time:a[0]||'',name:a[1]||'',aim:a[2]||''};}),
+    script:_lines(_val('m_script')).map(function(l){var a=_pipe(l);return {scene:a[0]||'',narration:a[1]||'',direction:a[2]||''};}),
+    thumbnail_ideas:_lines(_val('m_thumbs')),
+    description:_val('m_desc'),
+    tags:_val('m_tags').split(/[,、]/).map(_trim).filter(function(x){return x.length;}),
+    hashtags:_val('m_hashtags').split(/[\s,、]+/).map(_trim).filter(function(x){return x.length;}),
+    cta:_trim(_val('m_cta')),
+    minutes:(function(){var n=parseInt(_val('m_minutes'),10);return isNaN(n)?'':n;})()
+  };
+  if(!topic){toast('テーマを入力してください 🍂');log('warn','手動：テーマ未入力');return;}
+  if(!plan.concept&&!plan.script.length&&!plan.chapters.length&&!plan.storyboard.length&&!plan.title_ideas.length&&!plan.proposals.length&&!plan.why.who&&!plan.what){
+    toast('入力が空のようです。いくつか埋めてください 🐰');log('warn','手動：入力が空');return;
+  }
+  currentTopic=topic;currentPlan=plan;renderPlan(plan);log('ok','手動で企画を作成');
+}
+function planToManualFields(){
+  var p=currentPlan||{};
+  function set(id,v){var el=document.getElementById(id);if(el)el.value=(v==null?'':v);}
+  var why=(p.why&&typeof p.why==='object'&&Object.prototype.toString.call(p.why)!=='[object Array]')?p.why:{};
+  set('m_topic',currentTopic);
+  set('m_who',why.who);set('m_problem',why.problem);set('m_whynow',why.why_now);set('m_what',p.what);
+  set('m_proposals',arr(p.proposals).map(function(pp){pp=pp||{};return [pp.label||'',pp.angle||'',pp.title||'',pp.hook||'',pp.point||''].join(' | ');}).join('\n'));
+  set('m_titles',arr(p.title_ideas).join('\n'));
+  set('m_concept',p.concept);set('m_target',p.target);set('m_hook',p.hook);
+  set('m_storyboard',arr(p.storyboard).map(function(k){return [k.sec||'',k.cut||'',k.telop||'',k.voice||''].join(' | ');}).join('\n'));
+  set('m_chapters',arr(p.chapters).map(function(c){return [c.time||'',c.name||'',c.aim||''].join(' | ');}).join('\n'));
+  set('m_script',arr(p.script).map(function(s){return [s.scene||'',s.narration||'',s.direction||''].join(' | ');}).join('\n'));
+  set('m_thumbs',arr(p.thumbnail_ideas).join('\n'));
+  set('m_desc',p.description);
+  set('m_tags',arr(p.tags).join(', '));
+  set('m_hashtags',arr(p.hashtags).join(' '));
+  set('m_cta',p.cta);set('m_minutes',p.minutes==null?'':p.minutes);
+}
+function editManual(){if(!currentPlan)return;planToManualFields();setMode('manual');toast('手動編集モードにしました ✍️');}
+
+/* ===================== 一次保存（下書き .json） ===================== */
+function saveDraft(){
+  if(!currentPlan){toast('保存できる企画がありません 🍂');return;}
+  var data={app:'kaki_youtube_studio',version:'1.4.0',savedAt:nowStamp().human,topic:currentTopic,plan:currentPlan};
+  var fn=safeName()+'_draft_'+nowStamp().file+'.json';
+  saveBlob(JSON.stringify(data,null,2),fn,'application/json;charset=utf-8');
+  toast('一次保存しました（.json）💾');log('ok','下書きを一次保存(.json): '+fn);
+}
+function openDraftFile(ev){
+  var f=(ev&&ev.target&&ev.target.files)?ev.target.files[0]:null;
+  if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    try{
+      var d=JSON.parse(String(rd.result));
+      var plan=(d&&d.plan)?d.plan:d;
+      if(!plan||typeof plan!=='object'||Object.prototype.toString.call(plan)==='[object Array]')throw new Error('形式が不正です');
+      currentPlan=plan;currentTopic=(d&&d.topic)?d.topic:(currentTopic||'動画企画');
+      renderPlan(currentPlan);toast('下書きを開きました 📂');log('ok','下書き(.json)を読み込み');
+    }catch(e){toast('下書きを読み込めませんでした');log('err','下書き読込エラー: '+(e&&e.message?e.message:e));}
+  };
+  rd.onerror=function(){toast('ファイルを読めませんでした');log('err','FileReaderエラー');};
+  rd.readAsText(f);
+  if(ev&&ev.target)ev.target.value='';
+}
+
+/* ===================== 女優台本風（朗読台本） ===================== */
+function actressScene(sc){sc=sc||{};var d=sc.direction?'（'+sc.direction+'）\n':'';return '〇 '+(sc.scene||'')+'\n'+d+'「'+(sc.narration||'')+'」\n　……（間）';}
+function planToActress(){
+  var p=currentPlan||{},md='# '+currentTopic+'　朗読台本（女優台本風）\n\n';
+  md+='〔読み方：自然な抑揚で。（間）はひと呼吸おく。〔　〕はト書き。〕\n\n';
+  var sc=arr(p.script);
+  if(sc.length){sc.forEach(function(s){md+=actressScene(s)+'\n\n';});}else{md+='（台本シーンがありません）\n\n';}
+  md+='---\n_女優台本風・朗読台本（うさうさ研修工房）🐰🎬_\n';
+  return md;
+}
+function dlActress(){if(!currentPlan)return;var ns=nowStamp();var fn=safeName()+'_actress_'+ns.file+'.md';saveBlob(exportHeaderLines(fn,ns)+'\n\n'+planToActress(),fn,'text/markdown;charset=utf-8');toast('女優台本風を保存しました 🎬');log('ok','女優台本風(.md)を保存: '+fn);}
+
+/* ===================== スライド化（PPTX用：本文＋スピーカー台本ノート） ===================== */
+function planToSlides(){
+  var p=currentPlan||{},sl=[];
+  var ttl=(arr(p.title_ideas)[0])||currentTopic||'動画タイトル';
+  sl.push({type:'表紙',title:ttl,bullets:[currentTopic,(p.minutes?'想定尺 約'+p.minutes+'分':'')].filter(Boolean),notes:(p.hook?'【つかみ】'+p.hook+'\n\n':'')+(p.concept||'')});
+  var why=(p.why&&typeof p.why==='object'&&Object.prototype.toString.call(p.why)!=='[object Array]')?p.why:{};
+  if(why.who||why.problem||why.why_now||p.what){
+    sl.push({type:'企画',title:'企画の核（WHY→WHAT→HOW）',bullets:[(why.who?'WHY だれ：'+why.who:''),(why.problem?'WHY 課題：'+why.problem:''),(why.why_now?'WHY なぜ今：'+why.why_now:''),(p.what?'WHAT 提供価値：'+p.what:''),'HOW：絵コンテ・台本で具体化'].filter(Boolean),notes:'この動画は「だれの・どんな課題」を解決するのかを最初に共有する。'});
+  }
+  if(arr(p.proposals).length){
+    sl.push({type:'企画',title:'企画2案（切り口くらべ）',bullets:arr(p.proposals).map(function(pp){pp=pp||{};return (pp.label||'案')+'：'+(pp.title||'')+'（'+(pp.angle||'')+'）';}),notes:arr(p.proposals).map(function(pp){pp=pp||{};return (pp.label||'案')+' 差別化：'+(pp.point||'');}).join('\n')});
+  }
+  if(p.concept||p.target||p.hook){sl.push({type:'企画',title:'企画概要',bullets:[p.concept,(p.target?'対象：'+p.target:''),(p.hook?'つかみ：'+p.hook:'')].filter(Boolean),notes:(p.hook?'（明るく語りかけて）\n「'+p.hook+'」\n　……（間）':'企画の意図を一言添える')});}
+  if(arr(p.storyboard).length){sl.push({type:'絵コンテ',title:'絵コンテ（コマ）',bullets:arr(p.storyboard).map(function(k){return (k.sec||'')+'｜'+(k.cut||'')+(k.telop?'｜テロップ:'+k.telop:'');}),notes:arr(p.storyboard).map(function(k){return '['+(k.sec||'')+'] '+(k.voice||'');}).join('\n')});}
+  if(arr(p.chapters).length){sl.push({type:'構成',title:'構成・チャプター',bullets:arr(p.chapters).map(function(c){return (c.time||'')+'　'+(c.name||'');}),notes:arr(p.chapters).map(function(c){return (c.time||'')+' '+(c.name||'')+'：'+(c.aim||'');}).join('\n')});}
+  arr(p.script).forEach(function(sc){sl.push({type:'台本',title:'台本：'+(sc.scene||''),bullets:[(sc.direction?'〔'+sc.direction+'〕':'')].filter(Boolean),notes:actressScene(sc)});});
+  sl.push({type:'配信資料',title:'配信資料',bullets:[(arr(p.tags).length?'タグ：'+arr(p.tags).join(', '):''),(arr(p.hashtags).length?'ハッシュタグ：'+arr(p.hashtags).join(' '):''),(p.cta?'CTA：'+p.cta:'')].filter(Boolean),notes:'【概要欄】\n'+(p.description||'')});
+  return sl;
+}
+
+/* ===================== PPTX（純JS・外部依存なし・ノート同梱） ===================== */
+function pptColor(type){type=(type==null?'':String(type));if(type.indexOf('絵コンテ')>=0)return 'C8932B';if(type.indexOf('配信')>=0)return '6E7B4E';if(type.indexOf('台本')>=0||type.indexOf('構成')>=0)return '6B3A22';return 'ED6D46';}
+function pEsc(s){return(s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function pRun(t,sz,c,b){return '<a:r><a:rPr lang="ja-JP" sz="'+sz+'"'+(b?' b="1"':'')+'><a:solidFill><a:srgbClr val="'+c+'"/></a:solidFill></a:rPr><a:t>'+pEsc(t)+'</a:t></a:r>';}
+function pPara(r,bullet){return '<a:p>'+(bullet?'<a:pPr marL="285750" indent="-285750"><a:buChar char="&#8226;"/></a:pPr>':'<a:pPr><a:buNone/></a:pPr>')+r+'</a:p>';}
+var PNS='xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+var CLRMAPOVR='<p:clrMapOvr><a:overrideClrMapping bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/></p:clrMapOvr>';
+var THEME_XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Kaki"><a:themeElements><a:clrScheme name="Kaki"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="6B3A22"/></a:dk2><a:lt2><a:srgbClr val="FBF6EC"/></a:lt2><a:accent1><a:srgbClr val="ED6D46"/></a:accent1><a:accent2><a:srgbClr val="C7402F"/></a:accent2><a:accent3><a:srgbClr val="C8932B"/></a:accent3><a:accent4><a:srgbClr val="6E7B4E"/></a:accent4><a:accent5><a:srgbClr val="9E4A2E"/></a:accent5><a:accent6><a:srgbClr val="586439"/></a:accent6><a:hlink><a:srgbClr val="C7402F"/></a:hlink><a:folHlink><a:srgbClr val="9E4A2E"/></a:folHlink></a:clrScheme><a:fontScheme name="Kaki"><a:majorFont><a:latin typeface="Yu Gothic"/><a:ea typeface="Yu Gothic"/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Yu Gothic"/><a:ea typeface="Yu Gothic"/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Kaki"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>';
+var MASTER_XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster '+PNS+'><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FBF6EC"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr sz="3200"><a:solidFill><a:srgbClr val="6B3A22"/></a:solidFill></a:defRPr></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr marL="285750" indent="-285750"><a:buChar char="&#8226;"/><a:defRPr sz="1800"><a:solidFill><a:srgbClr val="2B2622"/></a:solidFill></a:defRPr></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>';
+var NOTESMASTER_XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:notesMaster '+PNS+'><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr><p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes Placeholder"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="685800" y="0"/><a:ext cx="5486400" cy="9144000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="ja-JP"/></a:p></p:txBody></p:sp></p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:notesStyle><a:lvl1pPr><a:defRPr sz="1200"/></a:lvl1pPr></p:notesStyle></p:notesMaster>';
+function slideXml(sl){
+  var paras=arr(sl.bullets).map(function(b){return pPara(pRun(b,1800,"2B2622"),true);}).join('');
+  if(!paras)paras=pPara(pRun(' ',1800,"2B2622"));
+  var col=pptColor(sl.type);
+  var title='<p:sp><p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="685800" y="457200"/><a:ext cx="10820400" cy="1143000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr anchor="b"/><a:lstStyle/>'+pPara(pRun(sl.title,3200,"6B3A22",true))+'</p:txBody></p:sp>';
+  var line='<p:sp><p:nvSpPr><p:cNvPr id="3" name="Accent"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="685800" y="1645920"/><a:ext cx="2286000" cy="45720"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="'+col+'"/></a:solidFill></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="ja-JP"/></a:p></p:txBody></p:sp>';
+  var body='<p:sp><p:nvSpPr><p:cNvPr id="4" name="Body"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="685800" y="1965960"/><a:ext cx="10820400" cy="4434840"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr><a:normAutofit/></a:bodyPr><a:lstStyle/>'+paras+'</p:txBody></p:sp>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld '+PNS+'><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'+title+line+body+'</p:spTree></p:cSld>'+CLRMAPOVR+'</p:sld>';
+}
+function notesXml(notes){
+  var lines=(notes==null?'':String(notes)).split('\n');
+  var paras=lines.map(function(t){return t.length?pPara(pRun(t,1200,"2B2622")):'<a:p><a:endParaRPr lang="ja-JP"/></a:p>';}).join('');
+  if(!paras)paras='<a:p><a:endParaRPr lang="ja-JP"/></a:p>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:notes '+PNS+'><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr><p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes Placeholder"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>'+paras+'</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>';
+}
+var crcTable=(function(){var t=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(b){var c=0xFFFFFFFF;for(var i=0;i<b.length;i++)c=crcTable[(c^b[i])&0xFF]^(c>>>8);return(c^0xFFFFFFFF)>>>0;}
+function makeZip(files){
+  var enc=new TextEncoder();var chunks=[],central=[],offset=0;
+  function u16(n){return [n&255,(n>>8)&255];}function u32(n){return [n&255,(n>>8)&255,(n>>16)&255,(n>>>24)&255];}
+  function push(a){chunks.push(a);offset+=a.length;}
+  for(var i=0;i<files.length;i++){
+    var f=files[i];var nameB=enc.encode(f.name);var data=typeof f.data==='string'?enc.encode(f.data):f.data;var crc=crc32(data);var lo=offset;
+    var lh=[].concat(u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0),u32(crc),u32(data.length),u32(data.length),u16(nameB.length),u16(0));
+    push(new Uint8Array(lh));push(nameB);push(data);
+    var ch=[].concat(u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0),u32(crc),u32(data.length),u32(data.length),u16(nameB.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(lo));
+    central.push({h:new Uint8Array(ch),n:nameB});
+  }
+  var cds=offset,cdsz=0;for(var j=0;j<central.length;j++){push(central[j].h);push(central[j].n);cdsz+=central[j].h.length+central[j].n.length;}
+  push(new Uint8Array([].concat(u32(0x06054b50),u16(0),u16(0),u16(central.length),u16(central.length),u32(cdsz),u32(cds),u16(0))));
+  var tot=0;for(var m=0;m<chunks.length;m++)tot+=chunks[m].length;
+  var out=new Uint8Array(tot),p=0;for(var q=0;q<chunks.length;q++){out.set(chunks[q],p);p+=chunks[q].length;}return out;
+}
+function buildPptx(slides){
+  var W=12192000,H=6858000,n=slides.length,f=[];
+  var ov='';for(var i=0;i<n;i++){ov+='<Override PartName="/ppt/slides/slide'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>';ov+='<Override PartName="/ppt/notesSlides/notesSlide'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>';}
+  f.push({name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>'+ov+'</Types>'});
+  f.push({name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>'});
+  var sldIds='';for(var a=0;a<n;a++){sldIds+='<p:sldId id="'+(256+a)+'" r:id="rId'+(101+a)+'"/>';}
+  f.push({name:'ppt/presentation.xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation '+PNS+'><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:notesMasterIdLst><p:notesMasterId r:id="rId2"/></p:notesMasterIdLst><p:sldIdLst>'+sldIds+'</p:sldIdLst><p:sldSz cx="'+W+'" cy="'+H+'"/><p:notesSz cx="'+H+'" cy="'+W+'"/></p:presentation>'});
+  var prel='<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster" Target="notesMasters/notesMaster1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>';
+  for(var b=0;b<n;b++){prel+='<Relationship Id="rId'+(101+b)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide'+(b+1)+'.xml"/>';}
+  f.push({name:'ppt/_rels/presentation.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+prel+'</Relationships>'});
+  f.push({name:'ppt/theme/theme1.xml',data:THEME_XML});
+  f.push({name:'ppt/slideMasters/slideMaster1.xml',data:MASTER_XML});
+  f.push({name:'ppt/slideMasters/_rels/slideMaster1.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>'});
+  f.push({name:'ppt/slideLayouts/slideLayout1.xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout '+PNS+' type="blank" preserve="1"><p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>'});
+  f.push({name:'ppt/slideLayouts/_rels/slideLayout1.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>'});
+  f.push({name:'ppt/notesMasters/notesMaster1.xml',data:NOTESMASTER_XML});
+  f.push({name:'ppt/notesMasters/_rels/notesMaster1.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>'});
+  for(var s=0;s<n;s++){
+    f.push({name:'ppt/slides/slide'+(s+1)+'.xml',data:slideXml(slides[s])});
+    f.push({name:'ppt/slides/_rels/slide'+(s+1)+'.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide'+(s+1)+'.xml"/></Relationships>'});
+    f.push({name:'ppt/notesSlides/notesSlide'+(s+1)+'.xml',data:notesXml(slides[s].notes)});
+    f.push({name:'ppt/notesSlides/_rels/notesSlide'+(s+1)+'.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster" Target="../notesMasters/notesMaster1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide'+(s+1)+'.xml"/></Relationships>'});
+  }
+  return makeZip(f);
+}
+function exportPptx(){
+  if(!currentPlan){toast('先に企画をつくってください 🍂');return;}
+  try{
+    var bytes=buildPptx(planToSlides());
+    var fn=safeName()+'_'+nowStamp().file+'.pptx';
+    saveBlob(bytes,fn,'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+    toast('PPTXを保存しました（ノートにスピーカー台本）🖥');log('ok','PPTX(.pptx)を保存: '+fn);
+  }catch(e){toast('PPTXの作成に失敗しました');log('err','PPTX生成エラー: '+(e&&e.message?e.message:e));}
+}
+
+/* ===================== 追加の書き出し（メモ/Notion/CSV/Word/Excel） ===================== */
+function nowStamp(){var d=new Date();function p(n){return(n<10?'0':'')+n;}
+  var date=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+  var time=p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+  return {date:date,time:time,human:date+' '+time,file:''+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())};}
+function exportHeaderLines(fn,ns){return 'ファイル名: '+fn+'\n生成日時: '+ns.human+'\nツール: 柿のれん YouTube企画ジェネレーター v1.6.0 PRO（うさうさ研修工房）';}
+function buildRows(fn,ns){
+  var p=currentPlan||{},rows=[['区分','項目','内容']];
+  rows.push(['メタ','ファイル名',fn]);
+  rows.push(['メタ','生成日時',ns.human]);
+  rows.push(['メタ','テーマ',currentTopic]);
+  if(p.minutes!=null&&p.minutes!=='')rows.push(['メタ','想定尺(分)',String(p.minutes)]);
+  var why=(p.why&&typeof p.why==='object'&&Object.prototype.toString.call(p.why)!=='[object Array]')?p.why:{};
+  if(why.who)rows.push(['WHY','だれ',why.who]);
+  if(why.problem)rows.push(['WHY','課題',why.problem]);
+  if(why.why_now)rows.push(['WHY','なぜ今',why.why_now]);
+  if(p.what)rows.push(['WHAT','提供価値',p.what]);
+  arr(p.proposals).forEach(function(pp){pp=pp||{};rows.push(['企画案',(pp.label||'案'),(pp.title||'')+' ／ 切り口:'+(pp.angle||'')+' ／ つかみ:'+(pp.hook||'')+' ／ 差別化:'+(pp.point||'')]);});
+  arr(p.title_ideas).forEach(function(t,i){rows.push(['企画','タイトル案'+(i+1),t]);});
+  if(p.concept)rows.push(['企画','概要',p.concept]);
+  if(p.hook)rows.push(['企画','つかみ',p.hook]);
+  arr(p.thumbnail_ideas).forEach(function(t,i){rows.push(['企画','サムネ案'+(i+1),t]);});
+  arr(p.storyboard).forEach(function(k,i){k=k||{};rows.push(['絵コンテ','コマ'+(k.no||i+1),'['+(k.sec||'')+'] '+(k.cut||'')+(k.telop?' ／ テロップ:'+k.telop:'')+(k.voice?' ／ 声:'+k.voice:'')]);});
+  arr(p.chapters).forEach(function(c,i){c=c||{};rows.push(['構成',(c.time||('章'+(i+1))),(c.name||'')+(c.aim?'（'+c.aim+'）':'')]);});
+  arr(p.script).forEach(function(sc,i){sc=sc||{};rows.push(['台本',(sc.scene||('場面'+(i+1))),(sc.narration||'')+(sc.direction?' ／ ト書き:'+sc.direction:'')]);});
+  if(p.description)rows.push(['配信資料','概要欄',p.description]);
+  if(arr(p.tags).length)rows.push(['配信資料','タグ',arr(p.tags).join(', ')]);
+  if(arr(p.hashtags).length)rows.push(['配信資料','ハッシュタグ',arr(p.hashtags).join(' ')]);
+  if(p.cta)rows.push(['配信資料','CTA',p.cta]);
+  return rows;
+}
+function csvCell(s){s=(s==null?'':String(s));return (/[",\n\r]/.test(s))?('"'+s.replace(/"/g,'""')+'"'):s;}
+function csvFromRows(rows){return rows.map(function(r){return r.map(csvCell).join(',');}).join('\r\n');}
+function colRef(c){return String.fromCharCode(65+c);}
+function sheetXml(rows){
+  var out='';
+  for(var r=0;r<rows.length;r++){
+    var cells='';
+    for(var c=0;c<rows[r].length;c++){
+      var ref=colRef(c)+(r+1),st=(r===0)?'1':'2';
+      cells+='<c r="'+ref+'" t="inlineStr" s="'+st+'"><is><t xml:space="preserve">'+pEsc(rows[r][c])+'</t></is></c>';
+    }
+    out+='<row r="'+(r+1)+'">'+cells+'</row>';
+  }
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="12"/><col min="2" max="2" width="22"/><col min="3" max="3" width="80"/></cols><sheetData>'+out+'</sheetData></worksheet>';
+}
+var XLSX_STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Yu Gothic"/></font><font><b/><sz val="11"/><color rgb="FF3A2A1A"/><name val="Yu Gothic"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF4A261"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+function buildXlsx(fn,ns){
+  var rows=buildRows(fn,ns),f=[];
+  f.push({name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'});
+  f.push({name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'});
+  f.push({name:'xl/workbook.xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="kikaku" sheetId="1" r:id="rId1"/></sheets></workbook>'});
+  f.push({name:'xl/_rels/workbook.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'});
+  f.push({name:'xl/styles.xml',data:XLSX_STYLES});
+  f.push({name:'xl/worksheets/sheet1.xml',data:sheetXml(rows)});
+  return makeZip(f);
+}
+function planToMemo(fn,ns){
+  var p=currentPlan||{},why=(p.why&&typeof p.why==='object'&&Object.prototype.toString.call(p.why)!=='[object Array]')?p.why:{};
+  var t=exportHeaderLines(fn,ns)+'\n\n';
+  t+='■ テーマ：'+currentTopic+'\n';
+  if(why.who||why.problem)t+='■ だれの課題：'+(why.who||'')+' ／ '+(why.problem||'')+'\n';
+  if(p.what)t+='■ 提供価値：'+p.what+'\n';
+  arr(p.proposals).forEach(function(pp){pp=pp||{};t+='■ '+(pp.label||'案')+'：'+(pp.title||'')+'（'+(pp.angle||'')+'）\n';});
+  if(p.hook)t+='■ つかみ：'+p.hook+'\n';
+  if(arr(p.chapters).length)t+='■ 構成：'+arr(p.chapters).map(function(c){c=c||{};return (c.time||'')+' '+(c.name||'');}).join(' / ')+'\n';
+  if(p.cta)t+='■ CTA：'+p.cta+'\n';
+  t+='\n（詳しい台本・配信資料は各書き出しボタンからどうぞ）\n';
+  return t;
+}
+function planToNotion(fn,ns){return '> '+exportHeaderLines(fn,ns).split('\n').join('\n> ')+'\n\n'+planToMarkdown();}
+function wP(text,o){o=o||{};
+  var rpr='';if(o.b)rpr+='<w:b/>';rpr+='<w:rFonts w:ascii="Yu Gothic" w:eastAsia="Yu Gothic" w:hAnsi="Yu Gothic"/>';
+  if(o.sz){rpr+='<w:sz w:val="'+o.sz+'"/><w:szCs w:val="'+o.sz+'"/>';}if(o.color)rpr+='<w:color w:val="'+o.color+'"/>';
+  var parts=String(text==null?'':text).split('\n'),runs='';
+  for(var i=0;i<parts.length;i++){if(i>0)runs+='<w:r><w:rPr>'+rpr+'</w:rPr><w:br/></w:r>';runs+='<w:r><w:rPr>'+rpr+'</w:rPr><w:t xml:space="preserve">'+pEsc(parts[i])+'</w:t></w:r>';}
+  return '<w:p><w:pPr><w:spacing w:before="'+(o.b?'160':'20')+'" w:after="'+(o.b?'80':'20')+'"/></w:pPr>'+runs+'</w:p>';
+}
+function docxBody(fn,ns){
+  var ps=[];
+  ps.push(wP(currentTopic+'　企画書',{b:1,sz:32,color:'6B3A22'}));
+  ps.push(wP('生成日時 '+ns.human+' ／ ファイル名 '+fn,{sz:18,color:'6B5E4E'}));
+  var rows=buildRows(fn,ns),last=null;
+  for(var i=1;i<rows.length;i++){var r=rows[i];if(r[0]==='メタ')continue;
+    if(r[0]!==last){ps.push(wP(r[0],{b:1,sz:26,color:'9E4A2E'}));last=r[0];}
+    ps.push(wP(r[1]+'：'+r[2],{sz:21}));
+  }
+  return ps.join('');
+}
+function buildDocx(fn,ns){
+  var f=[];
+  f.push({name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'});
+  f.push({name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'});
+  f.push({name:'word/document.xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+docxBody(fn,ns)+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>'});
+  f.push({name:'word/_rels/document.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>'});
+  return makeZip(f);
+}
+function dlMemo(){if(!currentPlan)return;var ns=nowStamp();var fn=safeName()+'_memo_'+ns.file+'.txt';saveBlob(planToMemo(fn,ns),fn,'text/plain;charset=utf-8');toast('メモを保存しました 📝');log('ok','メモ(.txt)を保存: '+fn);}
+function dlNotion(){if(!currentPlan)return;var ns=nowStamp();var fn=safeName()+'_notion_'+ns.file+'.md';saveBlob(planToNotion(fn,ns),fn,'text/markdown;charset=utf-8');toast('Notion用Markdownを保存しました 🗒');log('ok','Notion(.md)を保存: '+fn);}
+function dlCsv(){if(!currentPlan)return;var ns=nowStamp();var fn=safeName()+'_'+ns.file+'.csv';saveBlob('\uFEFF'+csvFromRows(buildRows(fn,ns)),fn,'text/csv;charset=utf-8');toast('CSVを保存しました 📊');log('ok','CSV(.csv)を保存: '+fn);}
+function dlExcel(){if(!currentPlan)return;var ns=nowStamp();var fn=safeName()+'_'+ns.file+'.xlsx';saveBlob(buildXlsx(fn,ns),fn,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');toast('Excel(.xlsx)を保存しました 📈');log('ok','Excel(.xlsx)を保存: '+fn);}
+function dlWord(){if(!currentPlan)return;var ns=nowStamp();var fn=safeName()+'_'+ns.file+'.docx';saveBlob(buildDocx(fn,ns),fn,'application/vnd.openxmlformats-officedocument.wordprocessingml.document');toast('Word(.docx)を保存しました 📄');log('ok','Word(.docx)を保存: '+fn);}
+
+/* ===================== テスト用エクスポート（ブラウザ動作には影響なし） ===================== */
+if(typeof module!=='undefined'&&module.exports){
+  module.exports={esc:esc,nl2br:nl2br,arr:arr,buildPrompt:buildPrompt,buildAskPrompt:buildAskPrompt,buildPromptStage1:buildPromptStage1,buildPromptStage2:buildPromptStage2,parseScenes:parseScenes,batchChapters:batchChapters,parsePlan:parsePlan,repairJson:repairJson,planToMarkdown:planToMarkdown,planToKikaku:planToKikaku,planToDaihon:planToDaihon,planToShiryo:planToShiryo,planToActress:planToActress,actressScene:actressScene,planToSlides:planToSlides,buildPptx:buildPptx,makeZip:makeZip,crc32:crc32,slideXml:slideXml,notesXml:notesXml,pptColor:pptColor,nowStamp:nowStamp,exportHeaderLines:exportHeaderLines,buildRows:buildRows,csvCell:csvCell,csvFromRows:csvFromRows,sheetXml:sheetXml,buildXlsx:buildXlsx,docxBody:docxBody,buildDocx:buildDocx,planToMemo:planToMemo,planToNotion:planToNotion,buildPrintHtml:buildPrintHtml,renderPlan:renderPlan,todayStamp:todayStamp,listHtml:listHtml};
+}
+
+window.addEventListener('error',function(e){log('err','JSエラー: '+(e.message||e)+(e.filename?(' @'+e.lineno+':'+e.colno):''));});
+window.addEventListener('unhandledrejection',function(e){log('err','未処理の例外: '+(e.reason&&e.reason.message?e.reason.message:e.reason));});
+
+/* init */
+log('ok','ツールを起動しました（v1.6.0 PRO）。使い方は上の高札をご覧ください。');
+</script>
+</body>
+</html>
